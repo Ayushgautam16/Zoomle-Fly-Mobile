@@ -1,0 +1,25 @@
+# Environment & Secrets (Section 66)
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+firebase-adminsdk*.json
+
+# Node & Expo
+node_modules/
+.expo/
+dist/
+web-build/
+android/
+ios/
+
+# Logs & OS
+*.log
+.DS_Store
