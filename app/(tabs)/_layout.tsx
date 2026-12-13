@@ -32,8 +32,12 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: t.tabs.home,
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'home' : 'home-outline'} size={22} color={color} />
+          tabBarIcon: ({ focused }) => (
+            <Ionicons
+              name={focused ? 'home' : 'home-outline'}
+              size={22}
+              color={focused ? tokens.primary : tokens.textSecondary}
+            />
           ),
         }}
       />
@@ -41,8 +45,12 @@ export default function TabsLayout() {
         name="reels"
         options={{
           title: t.tabs.reels,
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'play-circle' : 'play-circle-outline'} size={22} color={color} />
+          tabBarIcon: ({ focused }) => (
+            <Ionicons
+              name={focused ? 'play-circle' : 'play-circle-outline'}
+              size={22}
+              color={focused ? tokens.primary : tokens.textSecondary}
+            />
           ),
         }}
       />
@@ -50,8 +58,12 @@ export default function TabsLayout() {
         name="create"
         options={{
           title: t.tabs.create,
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'add-circle' : 'add-circle-outline'} size={22} color={color} />
+          tabBarIcon: ({ focused }) => (
+            <Ionicons
+              name={focused ? 'add-circle' : 'add-circle-outline'}
+              size={22}
+              color={focused ? tokens.primary : tokens.textSecondary}
+            />
           ),
         }}
       />
@@ -59,8 +71,12 @@ export default function TabsLayout() {
         name="communities"
         options={{
           title: t.tabs.communities,
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'people' : 'people-outline'} size={22} color={color} />
+          tabBarIcon: ({ focused }) => (
+            <Ionicons
+              name={focused ? 'people' : 'people-outline'}
+              size={22}
+              color={focused ? tokens.primary : tokens.textSecondary}
+            />
           ),
         }}
       />
@@ -68,8 +84,12 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: t.tabs.profile,
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'person' : 'person-outline'} size={22} color={color} />
+          tabBarIcon: ({ focused }) => (
+            <Ionicons
+              name={focused ? 'person' : 'person-outline'}
+              size={22}
+              color={focused ? tokens.primary : tokens.textSecondary}
+            />
           ),
         }}
       />

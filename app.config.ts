@@ -7,7 +7,6 @@ const config: ExpoConfig = {
   scheme: 'zoomlefly',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
-  newArchEnabled: true,
   ios: {
     bundleIdentifier: 'com.zoomlefly.app',
     supportsTablet: true,
