@@ -1,13 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DARK_THEME, LIGHT_THEME } from '../../src/config/theme';
 import { MOBILE_STRINGS, type SupportedLocale } from '../../src/localization';
+import { apiFetch } from '../../src/services/apiClient';
 import { usePreferencesStore } from '../../src/store/usePreferencesStore';
 
 export default function HomeScreen() {
   const systemScheme = useColorScheme();
   const { themeMode, locale, setThemeMode, setLocale } = usePreferencesStore();
+  const [signedInHandle, setSignedInHandle] = useState<string | null>(null);
   const t = MOBILE_STRINGS[locale];
   const tokens =
     themeMode === 'dark' || (themeMode === 'system' && systemScheme === 'dark')
@@ -16,9 +20,21 @@ export default function HomeScreen() {
 
   const locales: SupportedLocale[] = ['en', 'hi', 'ne'];
 
+  useEffect(() => {
+    const checkSession = async () => {
+      try {
+        const res = await apiFetch<{ data: { handle: string; preferredLanguage: SupportedLocale } }>('/auth/me');
+        setSignedInHandle(res.data.handle);
+        setLocale(res.data.preferredLanguage);
+      } catch {
+        setSignedInHandle(null);
+      }
+    };
+    void checkSession();
+  }, [setLocale]);
+
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: tokens.canvas }]} edges={['top']}>
-      {/* M01 Top Header */}
       <View
         style={[
           styles.header,
@@ -28,31 +44,16 @@ export default function HomeScreen() {
         <Text style={[styles.brand, { color: tokens.textPrimary }]}>{t.brand}</Text>
         <View style={styles.headerActions}>
           <Pressable
-            accessibilityLabel="Search"
+            accessibilityLabel="Account"
             style={styles.iconBtn}
-            onPress={() => {}}
+            onPress={() => router.push(signedInHandle ? '/(tabs)/profile' : '/(auth)/login')}
           >
-            <Ionicons name="search-outline" size={22} color={tokens.textPrimary} />
-          </Pressable>
-          <Pressable
-            accessibilityLabel="Notifications"
-            style={styles.iconBtn}
-            onPress={() => {}}
-          >
-            <Ionicons name="notifications-outline" size={22} color={tokens.textPrimary} />
-          </Pressable>
-          <Pressable
-            accessibilityLabel="Messages"
-            style={styles.iconBtn}
-            onPress={() => {}}
-          >
-            <Ionicons name="chatbubble-outline" size={22} color={tokens.textPrimary} />
+            <Ionicons name="person-circle-outline" size={24} color={tokens.textPrimary} />
           </Pressable>
         </View>
       </View>
 
       <ScrollView>
-        {/* Temporary Phase 2 Theme & Language Verification Strip */}
         <View
           style={[
             styles.devStrip,
@@ -60,7 +61,7 @@ export default function HomeScreen() {
           ]}
         >
           <Text style={{ color: tokens.textSecondary, fontSize: 12, marginBottom: 8 }}>
-            {t.phaseNotice}
+            {signedInHandle ? `Signed in as @${signedInHandle}` : 'Signed out — tap below to sign in'}
           </Text>
           <View style={styles.chipRow}>
             {(['light', 'dark', 'system'] as const).map((mode) => {
@@ -118,70 +119,18 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Stories Strip */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ backgroundColor: tokens.surface, borderBottomWidth: 1, borderBottomColor: tokens.divider }}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 12, gap: 14 }}
-        >
-          {[t.yourStory, 'Anisha', 'Aarav', 'Priya', 'Bikash'].map((name, idx) => (
-            <View key={name} style={{ alignItems: 'center', width: 64 }}>
-              <View
-                style={{
-                  width: 56,
-                  height: 56,
-                  borderRadius: 9999,
-                  borderWidth: idx > 0 && idx < 4 ? 2 : 1,
-                  borderColor: idx > 0 && idx < 4 ? tokens.primary : tokens.divider,
-                  backgroundColor: tokens.canvas,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text style={{ color: tokens.textSecondary, fontWeight: '600' }}>{name[0]}</Text>
-              </View>
-              <Text numberOfLines={1} style={{ marginTop: 4, fontSize: 12, color: tokens.textSecondary }}>
-                {name}
-              </Text>
-            </View>
-          ))}
-        </ScrollView>
-
-        {/* M01 Sample Feed Post (0px Rectangular Media + 1px Hairline Divider) */}
-        <View
-          style={{
-            backgroundColor: tokens.surface,
-            borderBottomWidth: 1,
-            borderBottomColor: tokens.divider,
-          }}
-        >
-          <View style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
-            <Text style={{ color: tokens.textPrimary, fontSize: 15, fontWeight: '600' }}>
-              Anisha Shrestha
-            </Text>
-            <Text style={{ color: tokens.textSecondary, fontSize: 12 }}>
-              Pokhara, Nepal · 2h
-            </Text>
-          </View>
-          <View
-            style={{
-              height: 240,
-              backgroundColor: tokens.selectedSurface,
-              borderRadius: tokens.radius.media,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+        <View style={{ padding: 16, gap: 12 }}>
+          <Pressable
+            onPress={() => router.push(signedInHandle ? '/(tabs)/profile' : '/(auth)/login')}
+            style={[styles.primaryBtn, { backgroundColor: tokens.primary }]}
           >
-            <Text style={{ color: tokens.primary, fontWeight: '500' }}>
-              0px Immersive Media Frame
+            <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 15 }}>
+              {signedInHandle ? 'Open Profile & Privacy' : 'Sign In / Register'}
             </Text>
-          </View>
-          <View style={{ padding: 16 }}>
-            <Text style={{ color: tokens.textPrimary, fontSize: 16, lineHeight: 24 }}>
-              We got there before the boats left the shore.
-            </Text>
-          </View>
+          </Pressable>
+          <Text style={{ color: tokens.textSecondary, fontSize: 13 }}>
+            Social Feed, Stories, Reels, Messaging, Communities, LMS, Events, Challenges, and Dalle AI connect in Phases 4–12.
+          </Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -200,19 +149,9 @@ const styles = StyleSheet.create({
   },
   brand: { fontSize: 20, fontWeight: '700' },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
-  iconBtn: {
-    minWidth: 48,
-    minHeight: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  iconBtn: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   devStrip: { padding: 16, borderBottomWidth: 1 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    minHeight: 40,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    justifyContent: 'center',
-  },
+  chip: { minHeight: 40, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, justifyContent: 'center' },
+  primaryBtn: { minHeight: 48, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
 });
