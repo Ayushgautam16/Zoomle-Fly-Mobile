@@ -5,6 +5,7 @@ export interface MobileAuthUser {
   id: string;
   handle: string;
   displayName: string;
+  avatarUrl?: string | null;
   preferredLanguage: SupportedLocale;
 }
 

@@ -34,12 +34,11 @@ interface ConvSummary {
 }
 
 /**
- * Persistent Dalle AI Assistant FAB & Chat Modal (BUG-004 / Section 27 / Stitch AI01).
- * - Mounted once at the authenticated shell level.
- * - Zero background LLM requests triggered by visibility.
- * - Displays honest provider-unconfigured notice when live API key is absent (zero fabricated AI answers).
+ * Persistent Zora AI Assistant FAB & Chat Modal (monochrome B&W Instagram-clean style).
+ * Reuses existing `/ai/dalle/*` backend routes for API backward compatibility.
+ * Displays honest provider-unconfigured notice when live API key is absent.
  */
-export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: number }) {
+export function FloatingDalleButton({ bottomOffset = 68 }: { bottomOffset?: number }) {
   const user = useAuthStore((s) => s.user);
   const { tokens, isDark } = useThemeTokens();
   const locale = usePreferencesStore((s) => s.locale);
@@ -59,15 +58,14 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1.07, duration: 1600, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 1, duration: 1600, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1.04, duration: 1800, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration: 1800, useNativeDriver: true }),
       ]),
     );
     loop.start();
     return () => loop.stop();
   }, [pulse]);
 
-  // Clear private state when signed-out user changes
   useEffect(() => {
     if (!user) {
       setMessages([]);
@@ -137,7 +135,7 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
           ? t.dalle.unconfiguredNotice
           : err instanceof MobileApiError
             ? err.message
-            : 'Unable to reach Dalle AI service right now.';
+            : 'Unable to reach Zora AI right now.';
       setMessages((prev) => [
         ...prev,
         { id: `e_${Date.now()}`, role: 'system', content: msg, isError: true },
@@ -159,20 +157,21 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
         ]}
       >
         <Pressable
-          accessibilityLabel="Open Dalle AI Assistant"
+          accessibilityLabel="Open Zora AI Assistant"
           accessibilityRole="button"
           onPress={handleOpen}
           style={[
             styles.fab,
             {
-              backgroundColor: tokens.primary,
-              shadowColor: tokens.primary,
-              borderColor: isDark ? '#60A5FA' : '#93C5FD',
+              backgroundColor: isDark ? '#FFFFFF' : '#0A0A0A',
+              borderColor: isDark ? '#262626' : '#FFFFFF',
             },
           ]}
         >
-          <Ionicons name="sparkles" size={20} color="#FFFFFF" />
-          <Text style={styles.fabLabel}>Dalle</Text>
+          <Ionicons name="sparkles" size={15} color={isDark ? '#0A0A0A' : '#FFFFFF'} />
+          <Text style={[styles.fabLabel, { color: isDark ? '#0A0A0A' : '#FFFFFF' }]}>
+            {t.dalle.shortName}
+          </Text>
         </Pressable>
       </Animated.View>
 
@@ -180,7 +179,7 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
         <SafeAreaView style={[styles.modalRoot, { backgroundColor: tokens.canvas }]}>
           <View style={[styles.header, { borderBottomColor: tokens.divider, backgroundColor: tokens.surface }]}>
             <Pressable
-              accessibilityLabel="Close Dalle AI"
+              accessibilityLabel="Close Zora AI"
               onPress={() => setOpen(false)}
               style={styles.iconBtn}
             >
@@ -189,15 +188,13 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: tokens.textPrimary }]}>{t.dalle.title}</Text>
               <View style={styles.metaRow}>
-                <View style={[styles.quotaPill, { backgroundColor: tokens.elevated, borderColor: tokens.divider }]}>
-                  <Text style={{ color: tokens.textSecondary, fontSize: 11, fontWeight: '600' }}>
-                    {quota ? `${quota.usedToday} / ${quota.dailyLimit} queries today` : t.dalle.subtitle}
-                  </Text>
-                </View>
+                <Text style={{ color: tokens.textSecondary, fontSize: 11, fontWeight: '500' }}>
+                  {quota ? `${quota.usedToday}/${quota.dailyLimit} today` : t.dalle.subtitle}
+                </Text>
                 {aiMode === 'unconfigured' && (
-                  <View style={[styles.quotaPill, { backgroundColor: isDark ? '#3F2D0A' : '#FEF3C7', borderColor: '#F59E0B' }]}>
-                    <Text style={{ color: isDark ? '#FCD34D' : '#92400E', fontSize: 10, fontWeight: '600' }}>
-                      Provider Unconfigured
+                  <View style={[styles.statusBadge, { backgroundColor: tokens.elevated, borderColor: tokens.divider }]}>
+                    <Text style={{ color: tokens.textSecondary, fontSize: 10, fontWeight: '600' }}>
+                      Offline in UAT
                     </Text>
                   </View>
                 )}
@@ -219,7 +216,7 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
               onPress={() => setShowHistory((v) => !v)}
               style={styles.iconBtn}
             >
-              <Ionicons name="time-outline" size={22} color={tokens.textPrimary} />
+              <Ionicons name="time-outline" size={21} color={tokens.textPrimary} />
             </Pressable>
           </View>
 
@@ -229,21 +226,21 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
           >
             {showHistory ? (
               <ScrollView contentContainerStyle={styles.chatScroll}>
-                <Text style={{ color: tokens.textSecondary, fontSize: 13, marginBottom: 8 }}>
-                  Conversation History
+                <Text style={{ color: tokens.textSecondary, fontSize: 12, fontWeight: '600', marginBottom: 4 }}>
+                  HISTORY
                 </Text>
                 {history.length === 0 ? (
                   <Text style={{ color: tokens.textSecondary, fontSize: 14 }}>
-                    No saved AI conversations yet.
+                    No saved Zora conversations yet.
                   </Text>
                 ) : (
                   history.map((c) => (
                     <Pressable
                       key={c.id}
                       onPress={() => void loadConversation(c.id)}
-                      style={[styles.historyRow, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}
+                      style={[styles.historyRow, { backgroundColor: tokens.elevated, borderColor: tokens.divider }]}
                     >
-                      <Text style={{ color: tokens.textPrimary, fontWeight: '600' }}>{c.title}</Text>
+                      <Text style={{ color: tokens.textPrimary, fontWeight: '600', fontSize: 14 }}>{c.title}</Text>
                       <Text style={{ color: tokens.textSecondary, fontSize: 11 }}>
                         {new Date(c.createdAt).toLocaleDateString()}
                       </Text>
@@ -254,13 +251,16 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
             ) : (
               <ScrollView contentContainerStyle={styles.chatScroll}>
                 {messages.length === 0 && (
-                  <View style={[styles.assistantCard, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}>
-                    <Text style={{ color: tokens.primary, fontWeight: '700', fontSize: 13, marginBottom: 6 }}>
-                      Dalle
-                    </Text>
-                    <Text style={{ color: tokens.textPrimary, fontSize: 15, lineHeight: 22 }}>
+                  <View style={[styles.assistantCard, { backgroundColor: tokens.elevated, borderColor: tokens.divider }]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                      <Ionicons name="sparkles" size={14} color={tokens.textPrimary} />
+                      <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 13 }}>
+                        Zora AI
+                      </Text>
+                    </View>
+                    <Text style={{ color: tokens.textPrimary, fontSize: 14, lineHeight: 20 }}>
                       {aiMode === 'live'
-                        ? 'Ask me anything about Zoomle Fly features, study summaries, or quiz preparation!'
+                        ? 'Ask Zora for post captions, summaries, or quiz help across Zoomlefly.'
                         : t.dalle.unconfiguredNotice}
                     </Text>
                   </View>
@@ -272,10 +272,10 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
                       key={m.id}
                       style={[
                         styles.userBubble,
-                        { backgroundColor: isDark ? '#172554' : tokens.selectedSurface },
+                        { backgroundColor: tokens.primary },
                       ]}
                     >
-                      <Text style={{ color: isDark ? '#F7F9FC' : tokens.textPrimary, fontSize: 15, lineHeight: 21 }}>
+                      <Text style={{ color: tokens.onPrimary, fontSize: 14, lineHeight: 20 }}>
                         {m.content}
                       </Text>
                     </View>
@@ -285,22 +285,22 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
                       style={[
                         styles.assistantCard,
                         {
-                          backgroundColor: tokens.surface,
+                          backgroundColor: tokens.elevated,
                           borderColor: m.isError ? tokens.danger : tokens.divider,
                         },
                       ]}
                     >
                       <Text
                         style={{
-                          color: m.isError ? tokens.danger : tokens.primary,
+                          color: m.isError ? tokens.danger : tokens.textPrimary,
                           fontWeight: '700',
-                          fontSize: 12,
+                          fontSize: 11,
                           marginBottom: 4,
                         }}
                       >
-                        {m.isError ? 'Dalle · Notice' : 'Dalle'}
+                        {m.isError ? 'Zora · Notice' : 'Zora'}
                       </Text>
-                      <Text style={{ color: tokens.textPrimary, fontSize: 14, lineHeight: 21 }}>
+                      <Text style={{ color: tokens.textPrimary, fontSize: 14, lineHeight: 20 }}>
                         {m.content}
                       </Text>
                     </View>
@@ -308,8 +308,8 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
                 )}
 
                 {sending && (
-                  <View style={[styles.assistantCard, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}>
-                    <ActivityIndicator color={tokens.primary} />
+                  <View style={[styles.assistantCard, { backgroundColor: tokens.elevated, borderColor: tokens.divider }]}>
+                    <ActivityIndicator color={tokens.textPrimary} />
                   </View>
                 )}
               </ScrollView>
@@ -323,13 +323,10 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
                     onPress={() => void sendPrompt(s)}
                     style={[styles.chip, { backgroundColor: tokens.elevated, borderColor: tokens.divider }]}
                   >
-                    <Text style={{ color: tokens.textPrimary, fontSize: 12, fontWeight: '500' }}>{s}</Text>
+                    <Text style={{ color: tokens.textPrimary, fontSize: 12, fontWeight: '600' }}>{s}</Text>
                   </Pressable>
                 ))}
               </ScrollView>
-              <Text style={{ color: tokens.textSecondary, fontSize: 11, marginBottom: 6 }}>
-                {t.dalle.subtitle}
-              </Text>
               <View style={styles.inputRow}>
                 <TextInput
                   value={draft}
@@ -338,7 +335,7 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
                   placeholderTextColor={tokens.textSecondary}
                   style={[
                     styles.input,
-                    { backgroundColor: tokens.canvas, color: tokens.textPrimary, borderColor: tokens.divider },
+                    { backgroundColor: tokens.elevated, color: tokens.textPrimary, borderColor: tokens.divider },
                   ]}
                   onSubmitEditing={() => void sendPrompt()}
                 />
@@ -348,10 +345,10 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
                   onPress={() => void sendPrompt()}
                   style={[
                     styles.sendBtn,
-                    { backgroundColor: tokens.primary, opacity: sending || !draft.trim() ? 0.55 : 1 },
+                    { backgroundColor: tokens.primary, opacity: sending || !draft.trim() ? 0.45 : 1 },
                   ]}
                 >
-                  <Ionicons name="send" size={18} color="#FFFFFF" />
+                  <Ionicons name="arrow-up" size={20} color={tokens.onPrimary} />
                 </Pressable>
               </View>
             </View>
@@ -363,42 +360,43 @@ export function FloatingDalleButton({ bottomOffset = 78 }: { bottomOffset?: numb
 }
 
 const styles = StyleSheet.create({
-  fabWrap: { position: 'absolute', right: 16, zIndex: 99 },
+  fabWrap: { position: 'absolute', right: 12, zIndex: 99 },
   fab: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    height: 48,
-    paddingHorizontal: 16,
-    borderRadius: 24,
+    gap: 5,
+    height: 40,
+    paddingHorizontal: 14,
+    borderRadius: 20,
     borderWidth: 1,
     elevation: 6,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
   },
-  fabLabel: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+  fabLabel: { fontWeight: '800', fontSize: 13, letterSpacing: -0.2 },
   modalRoot: { flex: 1 },
   header: {
-    minHeight: 60,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-    borderBottomWidth: 1,
+    paddingHorizontal: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 4,
   },
-  iconBtn: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 17, fontWeight: '700' },
-  metaRow: { flexDirection: 'row', gap: 6, marginTop: 2, flexWrap: 'wrap' },
-  quotaPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, borderWidth: 1 },
-  chatScroll: { padding: 16, gap: 12 },
-  userBubble: { alignSelf: 'flex-end', maxWidth: '84%', padding: 12, borderRadius: 14 },
-  assistantCard: { padding: 14, borderRadius: 12, borderWidth: 1 },
-  historyRow: { padding: 14, borderRadius: 10, borderWidth: 1, gap: 4 },
-  footer: { padding: 12, borderTopWidth: 1 },
-  chips: { gap: 8, paddingBottom: 8 },
-  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 18, borderWidth: 1 },
+  iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 16, fontWeight: '800', letterSpacing: -0.3 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 1 },
+  statusBadge: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, borderWidth: StyleSheet.hairlineWidth },
+  chatScroll: { padding: 12, gap: 8 },
+  userBubble: { alignSelf: 'flex-end', maxWidth: '82%', paddingHorizontal: 12, paddingVertical: 9, borderRadius: 16 },
+  assistantCard: { padding: 12, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
+  historyRow: { padding: 12, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, gap: 2 },
+  footer: { padding: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  chips: { gap: 6, paddingBottom: 8 },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
   inputRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  input: { flex: 1, minHeight: 46, borderRadius: 12, borderWidth: 1, paddingHorizontal: 14, fontSize: 14 },
-  sendBtn: { width: 46, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, minHeight: 42, borderRadius: 21, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, fontSize: 14 },
+  sendBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
 });

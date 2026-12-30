@@ -13,6 +13,7 @@ export interface ThemeTokens {
   divider: string;
   success: string;
   danger: string;
+  like: string;
   spacing: {
     xs: number;
     sm: number;
@@ -29,38 +30,44 @@ export interface ThemeTokens {
   minTouchTarget: number;
 }
 
+/**
+ * Pure monochrome Instagram-inspired Light & Dark design system for Zoomlefly.
+ * Zero blue chrome — crisp pure black/white surfaces, subtle hairlines, compact rhythm.
+ */
 export const LIGHT_THEME: ThemeTokens = {
   mode: 'light',
-  canvas: '#F6F8FB',
+  canvas: '#FFFFFF',
   surface: '#FFFFFF',
-  elevated: '#FFFFFF',
-  selectedSurface: '#EAF1FF',
-  primary: '#1756D1',
+  elevated: '#F4F4F5',
+  selectedSurface: '#EAEAEA',
+  primary: '#0A0A0A',
   onPrimary: '#FFFFFF',
-  textPrimary: '#111827',
-  textSecondary: '#526175',
-  divider: '#E3E8EF',
-  success: '#087451',
-  danger: '#B42318',
-  spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
+  textPrimary: '#0A0A0A',
+  textSecondary: '#737373',
+  divider: '#EFEFEF',
+  success: '#171717',
+  danger: '#DC2626',
+  like: '#FF3040',
+  spacing: { xs: 2, sm: 6, md: 10, lg: 12, xl: 16 },
   radius: { media: 0, control: 8, sheet: 16, full: 9999 },
-  minTouchTarget: 48,
+  minTouchTarget: 44,
 };
 
 export const DARK_THEME: ThemeTokens = {
   mode: 'dark',
-  canvas: '#0F1419',
-  surface: '#161D26',
-  elevated: '#1E2733',
-  selectedSurface: '#172554',
-  primary: '#3B82F6',
-  onPrimary: '#F7F9FC',
-  textPrimary: '#F7F9FC',
-  textSecondary: '#94A3B8',
-  divider: '#273244',
-  success: '#10B981',
+  canvas: '#000000',
+  surface: '#000000',
+  elevated: '#141414',
+  selectedSurface: '#222222',
+  primary: '#FFFFFF',
+  onPrimary: '#000000',
+  textPrimary: '#FFFFFF',
+  textSecondary: '#A3A3A3',
+  divider: '#1C1C1C',
+  success: '#E5E5E5',
   danger: '#EF4444',
-  spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
+  like: '#FF3040',
+  spacing: { xs: 2, sm: 6, md: 10, lg: 12, xl: 16 },
   radius: { media: 0, control: 8, sheet: 16, full: 9999 },
-  minTouchTarget: 48,
+  minTouchTarget: 44,
 };

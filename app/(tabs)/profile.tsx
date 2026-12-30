@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Dimensions,
   Modal,
   Pressable,
   ScrollView,
@@ -17,9 +19,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeTokens } from '../../src/hooks/useThemeTokens';
 import { MOBILE_STRINGS, type SupportedLocale } from '../../src/localization';
 import { clearAuthTokens } from '../../src/security/secureStorage';
-import { apiFetch, MobileApiError } from '../../src/services/apiClient';
+import { apiFetch, MobileApiError, resolveMediaUrl } from '../../src/services/apiClient';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { usePreferencesStore } from '../../src/store/usePreferencesStore';
+
+const GRID_TILE = Math.floor((Dimensions.get('window').width - 4) / 3);
 
 interface UserMe {
   id: string;
@@ -30,11 +34,19 @@ interface UserMe {
     handle: string;
     displayName: string;
     bio: string | null;
+    avatarAssetId: string | null;
     followersCount: number;
     followingCount: number;
     postsCount: number;
   } | null;
   privacySettings: { isPrivate: boolean; showOnlineStatus: boolean } | null;
+}
+
+interface MyPostTile {
+  id: string;
+  body: string;
+  likesCount: number;
+  media: Array<{ id: string; url: string }>;
 }
 
 export default function ProfileTab() {
@@ -44,21 +56,30 @@ export default function ProfileTab() {
   const t = MOBILE_STRINGS[locale];
 
   const [me, setMe] = useState<UserMe | null>(null);
+  const [tiles, setTiles] = useState<MyPostTile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [editName, setEditName] = useState('');
   const [editBio, setEditBio] = useState('');
 
   useEffect(() => {
-    void apiFetch<{ data: UserMe }>('/users/me')
-      .then((res) => {
+    void Promise.all([
+      apiFetch<{ data: UserMe }>('/users/me'),
+      apiFetch<{ data: MyPostTile[] }>('/posts/mine').catch(() => ({ data: [] as MyPostTile[] })),
+    ])
+      .then(([res, myPosts]) => {
         setMe(res.data);
+        setTiles(myPosts.data);
         setLocale(res.data.preferredLanguage);
         setUser({
           id: res.data.id,
           handle: res.data.profile?.handle ?? 'user',
-          displayName: res.data.profile?.displayName ?? 'Zoomle Member',
+          displayName: res.data.profile?.displayName ?? 'Zoomlefly Member',
+          avatarUrl: res.data.profile?.avatarAssetId
+            ? `/api/v1/media/${res.data.profile.avatarAssetId}`
+            : null,
           preferredLanguage: res.data.preferredLanguage,
         });
       })
@@ -114,32 +135,52 @@ export default function ProfileTab() {
       await clearAuthTokens();
       setMe(null);
       setUser(null);
+      setShowSettings(false);
     }
   };
 
+  const avatarUri = me?.profile?.avatarAssetId
+    ? resolveMediaUrl(`/api/v1/media/${me.profile.avatarAssetId}`)
+    : null;
+
   const shortcuts = [
-    { label: t.ecosystem.messages, icon: 'chatbubble-ellipses-outline' as const, route: '/messages' as const },
+    { label: t.ecosystem.messages, icon: 'paper-plane-outline' as const, route: '/messages' as const },
     { label: t.ecosystem.videos, icon: 'videocam-outline' as const, route: '/videos' as const },
     { label: t.ecosystem.courses, icon: 'school-outline' as const, route: '/courses' as const },
     { label: t.ecosystem.events, icon: 'calendar-outline' as const, route: '/events' as const },
     { label: t.ecosystem.challenges, icon: 'trophy-outline' as const, route: '/challenges' as const },
-    { label: t.ecosystem.subscriptions, icon: 'sparkles-outline' as const, route: '/subscriptions' as const },
-    { label: t.ecosystem.notifications, icon: 'notifications-outline' as const, route: '/notifications' as const },
+    { label: t.ecosystem.subscriptions, icon: 'star-outline' as const, route: '/subscriptions' as const },
+    { label: t.ecosystem.notifications, icon: 'heart-outline' as const, route: '/notifications' as const },
   ];
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: tokens.canvas }]}>
-      <ScrollView contentContainerStyle={styles.container}>
-        {loading && <ActivityIndicator color={tokens.primary} />}
-        {error && <Text style={{ color: tokens.danger, fontSize: 13 }}>{error}</Text>}
+    <SafeAreaView style={[styles.root, { backgroundColor: tokens.canvas }]} edges={['top']}>
+      {/* Instagram-style top username header */}
+      <View style={[styles.topBar, { borderBottomColor: tokens.divider }]}>
+        <Text style={{ color: tokens.textPrimary, fontSize: 18, fontWeight: '800', letterSpacing: -0.4 }}>
+          @{me?.profile?.handle ?? 'profile'}
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 4 }}>
+          <Pressable onPress={() => router.push('/(tabs)/create')} style={styles.iconBtn}>
+            <Ionicons name="add-box-outline" size={23} color={tokens.textPrimary} />
+          </Pressable>
+          <Pressable onPress={() => setShowSettings(true)} style={styles.iconBtn}>
+            <Ionicons name="menu-outline" size={26} color={tokens.textPrimary} />
+          </Pressable>
+        </View>
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 70 }}>
+        {loading && <ActivityIndicator color={tokens.textPrimary} style={{ marginTop: 24 }} />}
+        {error && <Text style={{ color: tokens.danger, fontSize: 13, padding: 12 }}>{error}</Text>}
 
         {!loading && !me && (
-          <View style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}>
-            <Text style={[styles.heading, { color: tokens.textPrimary }]}>You are signed out</Text>
+          <View style={[styles.signedOutCard, { borderColor: tokens.divider }]}>
+            <Text style={{ color: tokens.textPrimary, fontSize: 18, fontWeight: '700' }}>Signed out</Text>
             <Pressable onPress={() => router.push('/(auth)/login')} style={[styles.primaryBtn, { backgroundColor: tokens.primary }]}>
-              <Text style={styles.primaryBtnText}>{t.auth.signIn}</Text>
+              <Text style={{ color: tokens.onPrimary, fontWeight: '700' }}>{t.auth.signIn}</Text>
             </Pressable>
-            <Pressable onPress={() => router.push('/(auth)/register')} style={[styles.secondaryBtn, { borderColor: tokens.divider }]}>
+            <Pressable onPress={() => router.push('/(auth)/register')} style={[styles.actionBtn, { borderColor: tokens.divider, width: '100%' }]}>
               <Text style={{ color: tokens.textPrimary, fontWeight: '600' }}>{t.auth.signUp}</Text>
             </Pressable>
           </View>
@@ -147,84 +188,171 @@ export default function ProfileTab() {
 
         {me && (
           <>
-            <View style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}>
-              <View style={styles.rowBetween}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.heading, { color: tokens.textPrimary }]}>{me.profile?.displayName}</Text>
-                  <Text style={{ color: tokens.textSecondary, fontSize: 13 }}>
-                    @{me.profile?.handle} · {me.emailVerifiedAt ? 'Verified' : 'Unverified'}
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={() => {
-                    setEditName(me.profile?.displayName ?? '');
-                    setEditBio(me.profile?.bio ?? '');
-                    setEditing(true);
-                  }}
-                  style={[styles.chip, { borderColor: tokens.divider, backgroundColor: tokens.canvas }]}
-                >
-                  <Text style={{ color: tokens.primary, fontWeight: '600', fontSize: 12 }}>Edit</Text>
-                </Pressable>
+            {/* Instagram Profile Header: Avatar Left + 3 Bold Counters Right */}
+            <View style={styles.profileTop}>
+              <View style={[styles.avatarRing, { borderColor: tokens.textPrimary }]}>
+                {avatarUri ? (
+                  <Image source={{ uri: avatarUri }} style={styles.avatarLg} contentFit="cover" />
+                ) : (
+                  <View style={[styles.avatarLg, { backgroundColor: tokens.elevated, alignItems: 'center', justifyContent: 'center' }]}>
+                    <Ionicons name="person" size={34} color={tokens.textSecondary} />
+                  </View>
+                )}
               </View>
-              {me.profile?.bio && <Text style={{ color: tokens.textPrimary, fontSize: 14 }}>{me.profile.bio}</Text>}
-              <View style={styles.statsRow}>
-                <Text style={{ color: tokens.textSecondary, fontWeight: '600' }}>{me.profile?.postsCount ?? 0} posts</Text>
-                <Text style={{ color: tokens.textSecondary, fontWeight: '600' }}>{me.profile?.followersCount ?? 0} followers</Text>
-                <Text style={{ color: tokens.textSecondary, fontWeight: '600' }}>{me.profile?.followingCount ?? 0} following</Text>
+              <View style={styles.counters}>
+                <View style={styles.counterCol}>
+                  <Text style={[styles.counterNum, { color: tokens.textPrimary }]}>{me.profile?.postsCount ?? 0}</Text>
+                  <Text style={[styles.counterLbl, { color: tokens.textSecondary }]}>posts</Text>
+                </View>
+                <View style={styles.counterCol}>
+                  <Text style={[styles.counterNum, { color: tokens.textPrimary }]}>{me.profile?.followersCount ?? 0}</Text>
+                  <Text style={[styles.counterLbl, { color: tokens.textSecondary }]}>followers</Text>
+                </View>
+                <View style={styles.counterCol}>
+                  <Text style={[styles.counterNum, { color: tokens.textPrimary }]}>{me.profile?.followingCount ?? 0}</Text>
+                  <Text style={[styles.counterLbl, { color: tokens.textSecondary }]}>following</Text>
+                </View>
               </View>
             </View>
 
-            <View style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}>
-              <Text style={{ color: tokens.textSecondary, fontSize: 12, fontWeight: '700', marginBottom: 4 }}>
-                ALL ZOOMLE FLY TOOLS
-              </Text>
+            <View style={styles.bioBlock}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text style={{ color: tokens.textPrimary, fontSize: 14, fontWeight: '700' }}>
+                  {me.profile?.displayName}
+                </Text>
+                {me.emailVerifiedAt && <Ionicons name="checkmark-circle" size={14} color={tokens.textPrimary} />}
+              </View>
+              {me.profile?.bio && (
+                <Text style={{ color: tokens.textPrimary, fontSize: 13, lineHeight: 18 }}>{me.profile.bio}</Text>
+              )}
+            </View>
+
+            {/* Tight monochrome button row */}
+            <View style={styles.btnRow}>
+              <Pressable
+                onPress={() => {
+                  setEditName(me.profile?.displayName ?? '');
+                  setEditBio(me.profile?.bio ?? '');
+                  setEditing(true);
+                }}
+                style={[styles.actionBtn, { backgroundColor: tokens.elevated, borderColor: tokens.divider, flex: 1 }]}
+              >
+                <Text style={{ color: tokens.textPrimary, fontWeight: '600', fontSize: 13 }}>Edit profile</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setShowSettings(true)}
+                style={[styles.actionBtn, { backgroundColor: tokens.elevated, borderColor: tokens.divider, flex: 1 }]}
+              >
+                <Text style={{ color: tokens.textPrimary, fontWeight: '600', fontSize: 13 }}>Menu & Theme</Text>
+              </Pressable>
+            </View>
+
+            {/* Compact horizontal tools strip */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.toolStrip}>
               {shortcuts.map((s) => (
-                <Pressable key={s.route} onPress={() => router.push(s.route)} style={styles.menuRow}>
-                  <Ionicons name={s.icon} size={20} color={tokens.primary} />
-                  <Text style={{ color: tokens.textPrimary, fontSize: 15, flex: 1 }}>{s.label}</Text>
-                  <Ionicons name="chevron-forward" size={18} color={tokens.textSecondary} />
+                <Pressable key={s.route} onPress={() => router.push(s.route)} style={styles.toolItem}>
+                  <View style={[styles.toolCircle, { backgroundColor: tokens.elevated, borderColor: tokens.divider }]}>
+                    <Ionicons name={s.icon} size={20} color={tokens.textPrimary} />
+                  </View>
+                  <Text numberOfLines={1} style={{ color: tokens.textPrimary, fontSize: 11 }}>{s.label}</Text>
                 </Pressable>
               ))}
+            </ScrollView>
+
+            {/* Instagram 3-column photo grid header */}
+            <View style={[styles.gridHeader, { borderTopColor: tokens.divider, borderBottomColor: tokens.divider }]}>
+              <View style={[styles.gridTab, { borderBottomColor: tokens.textPrimary }]}>
+                <Ionicons name="grid-outline" size={20} color={tokens.textPrimary} />
+              </View>
             </View>
 
-            <View style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}>
+            {/* Tight 3-column photo grid */}
+            <View style={styles.grid}>
+              {tiles.map((post) => {
+                const img = post.media?.[0] ? resolveMediaUrl(post.media[0].url) : null;
+                return (
+                  <View key={post.id} style={[styles.tile, { backgroundColor: tokens.elevated }]}>
+                    {img ? (
+                      <Image source={{ uri: img }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                    ) : (
+                      <View style={styles.tileTextWrap}>
+                        <Text numberOfLines={3} style={{ color: tokens.textPrimary, fontSize: 10 }}>
+                          {post.body}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          </>
+        )}
+      </ScrollView>
+
+      {/* Settings & Theme Drawer */}
+      <Modal visible={showSettings} animationType="slide" onRequestClose={() => setShowSettings(false)}>
+        <SafeAreaView style={[styles.root, { backgroundColor: tokens.canvas }]}>
+          <View style={[styles.topBar, { borderBottomColor: tokens.divider }]}>
+            <Text style={{ color: tokens.textPrimary, fontSize: 17, fontWeight: '700' }}>Settings & Appearance</Text>
+            <Pressable onPress={() => setShowSettings(false)} style={styles.iconBtn}>
+              <Ionicons name="close" size={24} color={tokens.textPrimary} />
+            </Pressable>
+          </View>
+          <ScrollView contentContainerStyle={{ padding: 14, gap: 14 }}>
+            <View style={[styles.settingCard, { backgroundColor: tokens.elevated, borderColor: tokens.divider }]}>
               <View style={styles.rowBetween}>
-                <Text style={{ color: tokens.textPrimary, fontSize: 15 }}>Private Account</Text>
-                <Switch value={me.privacySettings?.isPrivate ?? false} onValueChange={(v) => void togglePrivate(v)} />
+                <Text style={{ color: tokens.textPrimary, fontSize: 15, fontWeight: '600' }}>Private Account</Text>
+                <Switch value={me?.privacySettings?.isPrivate ?? false} onValueChange={(v) => void togglePrivate(v)} />
               </View>
-              <Text style={{ color: tokens.textSecondary, fontSize: 13, marginTop: 8 }}>{t.languageLabel}</Text>
+              <Text style={{ color: tokens.textSecondary, fontSize: 12, marginTop: 10 }}>{t.languageLabel}</Text>
               <View style={styles.chipRow}>
                 {(['en', 'hi', 'ne'] as SupportedLocale[]).map((code) => (
                   <Pressable
                     key={code}
                     onPress={() => void changeLocale(code)}
-                    style={[styles.chip, { borderColor: tokens.divider, backgroundColor: locale === code ? tokens.selectedSurface : tokens.canvas }]}
+                    style={[
+                      styles.chip,
+                      {
+                        borderColor: locale === code ? tokens.primary : tokens.divider,
+                        backgroundColor: locale === code ? tokens.primary : tokens.surface,
+                      },
+                    ]}
                   >
-                    <Text style={{ color: locale === code ? tokens.primary : tokens.textSecondary, fontWeight: '600' }}>{code.toUpperCase()}</Text>
+                    <Text style={{ color: locale === code ? tokens.onPrimary : tokens.textPrimary, fontWeight: '700', fontSize: 12 }}>
+                      {code.toUpperCase()}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
-              <Text style={{ color: tokens.textSecondary, fontSize: 13, marginTop: 8 }}>{t.themeLabel}</Text>
+              <Text style={{ color: tokens.textSecondary, fontSize: 12, marginTop: 10 }}>{t.themeLabel}</Text>
               <View style={styles.chipRow}>
                 {(['light', 'dark', 'system'] as const).map((mode) => (
                   <Pressable
                     key={mode}
                     onPress={() => setThemeMode(mode)}
-                    style={[styles.chip, { borderColor: tokens.divider, backgroundColor: themeMode === mode ? tokens.selectedSurface : tokens.canvas }]}
+                    style={[
+                      styles.chip,
+                      {
+                        borderColor: themeMode === mode ? tokens.primary : tokens.divider,
+                        backgroundColor: themeMode === mode ? tokens.primary : tokens.surface,
+                      },
+                    ]}
                   >
-                    <Text style={{ color: themeMode === mode ? tokens.primary : tokens.textSecondary, fontWeight: '600' }}>{mode.toUpperCase()}</Text>
+                    <Text style={{ color: themeMode === mode ? tokens.onPrimary : tokens.textPrimary, fontWeight: '700', fontSize: 12 }}>
+                      {mode.toUpperCase()}
+                    </Text>
                   </Pressable>
                 ))}
               </View>
             </View>
-
-            <Pressable onPress={() => void logout()} style={[styles.secondaryBtn, { borderColor: tokens.danger }]}>
-              <Text style={{ color: tokens.danger, fontWeight: '600' }}>{t.auth.signOut}</Text>
+            <Pressable onPress={() => void logout()} style={[styles.actionBtn, { borderColor: tokens.danger, height: 46 }]}>
+              <Text style={{ color: tokens.danger, fontWeight: '700' }}>{t.auth.signOut}</Text>
             </Pressable>
-          </>
-        )}
-      </ScrollView>
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
 
+      {/* Edit Profile Modal */}
       <Modal visible={editing} transparent animationType="fade" onRequestClose={() => setEditing(false)}>
         <View style={styles.backdrop}>
           <View style={[styles.sheet, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}>
@@ -234,7 +362,7 @@ export default function ProfileTab() {
               onChangeText={setEditName}
               placeholder="Display name"
               placeholderTextColor={tokens.textSecondary}
-              style={[styles.input, { backgroundColor: tokens.canvas, color: tokens.textPrimary, borderColor: tokens.divider }]}
+              style={[styles.input, { backgroundColor: tokens.elevated, color: tokens.textPrimary, borderColor: tokens.divider }]}
             />
             <TextInput
               value={editBio}
@@ -242,14 +370,14 @@ export default function ProfileTab() {
               placeholder="Bio"
               placeholderTextColor={tokens.textSecondary}
               multiline
-              style={[styles.input, { minHeight: 80, backgroundColor: tokens.canvas, color: tokens.textPrimary, borderColor: tokens.divider }]}
+              style={[styles.input, { minHeight: 72, backgroundColor: tokens.elevated, color: tokens.textPrimary, borderColor: tokens.divider }]}
             />
-            <View style={{ flexDirection: 'row', gap: 10, justifyContent: 'flex-end' }}>
+            <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
               <Pressable onPress={() => setEditing(false)} style={[styles.chip, { borderColor: tokens.divider }]}>
                 <Text style={{ color: tokens.textPrimary }}>Cancel</Text>
               </Pressable>
               <Pressable onPress={() => void saveEdit()} style={[styles.chip, { backgroundColor: tokens.primary, borderColor: tokens.primary }]}>
-                <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Save</Text>
+                <Text style={{ color: tokens.onPrimary, fontWeight: '700' }}>Save</Text>
               </Pressable>
             </View>
           </View>
@@ -261,18 +389,33 @@ export default function ProfileTab() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  container: { padding: 16, gap: 14, paddingBottom: 96 },
-  card: { padding: 16, borderRadius: 10, borderWidth: 1, gap: 8 },
-  heading: { fontSize: 20, fontWeight: '700' },
-  statsRow: { flexDirection: 'row', gap: 16, marginTop: 4 },
+  topBar: { height: 48, paddingHorizontal: 14, borderBottomWidth: 0.75, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  iconBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+  profileTop: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingTop: 12, gap: 20 },
+  avatarRing: { width: 84, height: 84, borderRadius: 42, borderWidth: 2, padding: 2, overflow: 'hidden' },
+  avatarLg: { width: '100%', height: '100%', borderRadius: 40 },
+  counters: { flex: 1, flexDirection: 'row', justifyContent: 'space-around' },
+  counterCol: { alignItems: 'center' },
+  counterNum: { fontSize: 17, fontWeight: '800' },
+  counterLbl: { fontSize: 12 },
+  bioBlock: { paddingHorizontal: 14, paddingTop: 8, gap: 2 },
+  btnRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 14, paddingTop: 10 },
+  actionBtn: { height: 34, borderRadius: 8, borderWidth: 0.75, alignItems: 'center', justifyContent: 'center' },
+  primaryBtn: { width: '100%', height: 44, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  toolStrip: { paddingHorizontal: 14, paddingVertical: 12, gap: 14 },
+  toolItem: { alignItems: 'center', width: 58, gap: 4 },
+  toolCircle: { width: 52, height: 52, borderRadius: 26, borderWidth: 0.75, alignItems: 'center', justifyContent: 'center' },
+  gridHeader: { borderTopWidth: 0.75, borderBottomWidth: 0.75, flexDirection: 'row' },
+  gridTab: { flex: 1, height: 40, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 1.5 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, paddingTop: 2 },
+  tile: { width: GRID_TILE, height: GRID_TILE, overflow: 'hidden' },
+  tileTextWrap: { flex: 1, padding: 6, justifyContent: 'center' },
+  signedOutCard: { margin: 20, padding: 24, borderRadius: 14, borderWidth: 1, alignItems: 'center', gap: 12 },
+  settingCard: { padding: 14, borderRadius: 12, borderWidth: 0.75, gap: 8 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  chipRow: { flexDirection: 'row', gap: 8 },
-  chip: { minHeight: 38, paddingHorizontal: 14, borderRadius: 8, borderWidth: 1, justifyContent: 'center' },
-  primaryBtn: { minHeight: 46, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-  secondaryBtn: { minHeight: 46, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
-  sheet: { padding: 20, borderRadius: 12, borderWidth: 1, gap: 12 },
-  input: { minHeight: 44, borderRadius: 8, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14 },
+  chipRow: { flexDirection: 'row', gap: 8, marginTop: 2 },
+  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 8, borderWidth: 0.75, justifyContent: 'center' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 20 },
+  sheet: { padding: 18, borderRadius: 14, borderWidth: 1, gap: 10 },
+  input: { minHeight: 42, borderRadius: 8, borderWidth: 0.75, paddingHorizontal: 12, paddingVertical: 8, fontSize: 14 },
 });

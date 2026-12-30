@@ -1,89 +1,98 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { Tabs } from 'expo-router';
 import { View } from 'react-native';
 import { useThemeTokens } from '../../src/hooks/useThemeTokens';
 import { MOBILE_STRINGS } from '../../src/localization';
+import { resolveMediaUrl } from '../../src/services/apiClient';
+import { useAuthStore } from '../../src/store/useAuthStore';
 import { usePreferencesStore } from '../../src/store/usePreferencesStore';
 
+/**
+ * Tight Instagram-style monochrome bottom tab bar (5 crisp icons, zero blue pills, minimal height).
+ */
 export default function TabsLayout() {
   const { tokens } = useThemeTokens();
   const locale = usePreferencesStore((s) => s.locale);
+  const user = useAuthStore((s) => s.user);
   const t = MOBILE_STRINGS[locale];
-
-  const tabIcon = (
-    name: React.ComponentProps<typeof Ionicons>['name'],
-    focusedName: React.ComponentProps<typeof Ionicons>['name'],
-    focused: boolean,
-  ) => (
-    <View
-      style={{
-        width: 52,
-        height: 30,
-        borderRadius: 15,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: focused ? tokens.selectedSurface : 'transparent',
-      }}
-    >
-      <Ionicons
-        name={focused ? focusedName : name}
-        size={22}
-        color={focused ? tokens.primary : tokens.textSecondary}
-      />
-    </View>
-  );
+  const avatarUri = user?.avatarUrl ? resolveMediaUrl(user.avatarUrl) : null;
 
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: tokens.primary,
+        tabBarShowLabel: false,
+        tabBarActiveTintColor: tokens.textPrimary,
         tabBarInactiveTintColor: tokens.textSecondary,
-        tabBarIconStyle: { width: 52, height: 30, marginBottom: 2 },
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '600', marginBottom: 4 },
         tabBarStyle: {
           backgroundColor: tokens.surface,
           borderTopColor: tokens.divider,
-          borderTopWidth: 1,
-          minHeight: 68,
-          paddingTop: 6,
-          paddingBottom: 6,
+          borderTopWidth: 0.75,
+          height: 52,
+          paddingTop: 4,
+          paddingBottom: 4,
         },
+        tabBarIconStyle: { width: 32, height: 32 },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: t.tabs.home,
-          tabBarIcon: ({ focused }) => tabIcon('home-outline', 'home', focused),
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={24} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="reels"
         options={{
           title: t.tabs.reels,
-          tabBarIcon: ({ focused }) => tabIcon('play-circle-outline', 'play-circle', focused),
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'play-circle' : 'play-circle-outline'} size={25} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="create"
         options={{
           title: t.tabs.create,
-          tabBarIcon: ({ focused }) => tabIcon('add-circle-outline', 'add-circle', focused),
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'add-circle' : 'add-circle-outline'} size={26} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="communities"
         options={{
           title: t.tabs.communities,
-          tabBarIcon: ({ focused }) => tabIcon('people-outline', 'people', focused),
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'compass' : 'compass-outline'} size={25} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: t.tabs.profile,
-          tabBarIcon: ({ focused }) => tabIcon('person-outline', 'person', focused),
+          tabBarIcon: ({ focused, color }) =>
+            avatarUri ? (
+              <View
+                style={{
+                  width: 26,
+                  height: 26,
+                  borderRadius: 13,
+                  borderWidth: focused ? 2 : 1,
+                  borderColor: focused ? tokens.textPrimary : tokens.divider,
+                  overflow: 'hidden',
+                }}
+              >
+                <Image source={{ uri: avatarUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+              </View>
+            ) : (
+              <Ionicons name={focused ? 'person-circle' : 'person-circle-outline'} size={26} color={color} />
+            ),
         }}
       />
     </Tabs>

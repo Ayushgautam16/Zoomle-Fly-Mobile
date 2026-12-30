@@ -15,7 +15,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useThemeTokens } from '../../src/hooks/useThemeTokens';
 import { apiFetch, resolveMediaUrl } from '../../src/services/apiClient';
 
 interface ReelRow {
@@ -27,6 +26,7 @@ interface ReelRow {
   likesCount: number;
   authorHandle?: string;
   authorDisplayName?: string;
+  authorAvatarUrl?: string | null;
   mediaUrl: string | null;
 }
 
@@ -84,31 +84,35 @@ function ReelItem({
   onTogglePause: () => void;
 }) {
   const resolved = resolveMediaUrl(item.mediaUrl);
-  const isVideo = Boolean(resolved && !resolved.endsWith('.png'));
+  const isVideo = Boolean(resolved && !resolved.endsWith('.png') && !resolved.endsWith('.jpeg'));
+  const avatarUri = item.authorAvatarUrl ? resolveMediaUrl(item.authorAvatarUrl) : null;
 
   return (
-    <View style={[styles.page, { height }]}>
+    <Pressable onPress={onTogglePause} style={[styles.page, { height }]}>
       {isVideo && resolved && isActive && isFocused ? (
         <ActiveReelVideo uri={resolved} muted={muted} paused={paused} />
       ) : resolved && !isVideo ? (
         <Image source={{ uri: resolved }} style={StyleSheet.absoluteFill} contentFit="cover" />
       ) : (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0F172A', justifyContent: 'center', alignItems: 'center' }]}>
-          <Ionicons name="videocam-outline" size={44} color="rgba(255,255,255,0.4)" />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000000', justifyContent: 'center', alignItems: 'center' }]}>
+          <Ionicons name="videocam-outline" size={40} color="rgba(255,255,255,0.4)" />
         </View>
       )}
 
-      {/* Top-right Pause & Mute controls matching Stitch M02 */}
-      <View style={styles.topControls}>
-        <Pressable accessibilityLabel="Pause or play" onPress={onTogglePause} style={styles.circleBtn}>
-          <Ionicons name={paused ? 'play' : 'pause'} size={20} color="#FFFFFF" />
-        </Pressable>
-        <Pressable accessibilityLabel="Mute or unmute" onPress={onToggleMute} style={styles.circleBtn}>
-          <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={20} color="#FFFFFF" />
-        </Pressable>
+      {/* Top overlay: Reels title + Mute icon */}
+      <View style={styles.topBar}>
+        <Text style={styles.reelsHeading}>Reels</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable accessibilityLabel="Pause or play" onPress={onTogglePause} style={styles.circleBtn}>
+            <Ionicons name={paused ? 'play' : 'pause'} size={18} color="#FFFFFF" />
+          </Pressable>
+          <Pressable accessibilityLabel="Mute or unmute" onPress={onToggleMute} style={styles.circleBtn}>
+            <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={18} color="#FFFFFF" />
+          </Pressable>
+        </View>
       </View>
 
-      {/* Right vertical action stack — positioned above Floating Dalle FAB */}
+      {/* Right vertical action stack — well above compact Zora button */}
       <View style={styles.rightStack}>
         <View style={styles.metric}>
           <Ionicons name="heart-outline" size={28} color="#FFFFFF" />
@@ -120,40 +124,45 @@ function ReelItem({
         </View>
         <Pressable
           accessibilityLabel="Share reel"
-          onPress={() => void Share.share({ message: `${item.title} — Zoomle Fly Reels` })}
+          onPress={() => void Share.share({ message: `${item.title} — Zoomlefly Reels` })}
           style={styles.metric}
         >
-          <Ionicons name="share-social-outline" size={26} color="#FFFFFF" />
+          <Ionicons name="paper-plane-outline" size={25} color="#FFFFFF" />
           <Text style={styles.metricLabel}>Share</Text>
         </Pressable>
       </View>
 
-      {/* Bottom-left metadata + Ad-free options pill */}
+      {/* Bottom-left metadata matching Instagram Reels */}
       <View style={styles.bottomOverlay}>
-        <Pressable onPress={() => router.push('/subscriptions')} style={styles.adFreePill}>
-          <Ionicons name="shield-checkmark-outline" size={14} color="#FFFFFF" />
-          <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>Ad-free options</Text>
-        </Pressable>
-        <Text style={styles.authorText}>
-          {item.authorDisplayName ?? 'Zoomle Member'} · {item.category}
-        </Text>
+        <View style={styles.authorRow}>
+          {avatarUri ? (
+            <Image source={{ uri: avatarUri }} style={styles.reelAvatar} contentFit="cover" />
+          ) : (
+            <View style={[styles.reelAvatar, { backgroundColor: '#262626', alignItems: 'center', justifyContent: 'center' }]}>
+              <Ionicons name="person" size={14} color="#FFFFFF" />
+            </View>
+          )}
+          <Text style={styles.authorText}>{item.authorHandle ?? item.authorDisplayName ?? 'zoomlefly'}</Text>
+          <Pressable onPress={() => router.push('/subscriptions')} style={styles.adFreePill}>
+            <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '700' }}>Ad-free</Text>
+          </Pressable>
+        </View>
         <Text numberOfLines={2} style={styles.titleText}>
           {item.title}
         </Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
 export default function ReelsTab() {
-  const { tokens } = useThemeTokens();
   const [reels, setReels] = useState<ReelRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
   const [isFocused, setIsFocused] = useState(true);
-  const [listHeight, setListHeight] = useState(640);
+  const [listHeight, setListHeight] = useState(660);
 
   useFocusEffect(
     useCallback(() => {
@@ -165,7 +174,6 @@ export default function ReelsTab() {
   const load = useCallback(async () => {
     try {
       const res = await apiFetch<{ data: ReelRow[] }>('/reels');
-      // Show reels that have playable media first so demo opens directly on H.264 video
       const sorted = [...res.data].sort((a, b) => Number(Boolean(b.mediaUrl)) - Number(Boolean(a.mediaUrl)));
       setReels(sorted);
       if (sorted[0]) setActiveId(sorted[0].id);
@@ -193,7 +201,7 @@ export default function ReelsTab() {
 
   return (
     <SafeAreaView
-      style={[styles.root, { backgroundColor: '#0F1419' }]}
+      style={styles.root}
       edges={['top']}
       onLayout={(e) => {
         const h = Math.round(e.nativeEvent.layout.height);
@@ -203,11 +211,11 @@ export default function ReelsTab() {
       {isFocused && <StatusBar style="light" />}
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator color={tokens.primary} size="large" />
+          <ActivityIndicator color="#FFFFFF" size="large" />
         </View>
       ) : reels.length === 0 ? (
         <View style={styles.center}>
-          <Text style={{ color: '#FFFFFF', fontSize: 15 }}>No reels available. Sign in and pull to refresh.</Text>
+          <Text style={{ color: '#FFFFFF', fontSize: 14 }}>No reels available.</Text>
         </View>
       ) : (
         <FlatList
@@ -239,39 +247,45 @@ export default function ReelsTab() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  page: { width: '100%', justifyContent: 'flex-end', overflow: 'hidden' },
-  topControls: { position: 'absolute', top: 18, right: 16, flexDirection: 'row', gap: 10 },
+  root: { flex: 1, backgroundColor: '#000000' },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  page: { width: '100%', justifyContent: 'flex-end', overflow: 'hidden', backgroundColor: '#000000' },
+  topBar: {
+    position: 'absolute',
+    top: 12,
+    left: 14,
+    right: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  reelsHeading: { color: '#FFFFFF', fontSize: 20, fontWeight: '800', letterSpacing: -0.4 },
   circleBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(15,20,25,0.55)',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0,0,0,0.48)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rightStack: { position: 'absolute', right: 16, bottom: 132, gap: 18, alignItems: 'center' },
-  metric: { alignItems: 'center', gap: 4 },
+  rightStack: { position: 'absolute', right: 12, bottom: 92, gap: 18, alignItems: 'center' },
+  metric: { alignItems: 'center', gap: 3 },
   metricLabel: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
   bottomOverlay: {
-    paddingHorizontal: 16,
-    paddingBottom: 24,
-    paddingRight: 138,
+    paddingHorizontal: 14,
+    paddingBottom: 18,
+    paddingRight: 112,
     gap: 6,
-    backgroundColor: 'rgba(0,0,0,0.38)',
-    paddingTop: 12,
   },
+  authorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  reelAvatar: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: '#FFFFFF' },
+  authorText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   adFreePill: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: 'rgba(15,20,25,0.65)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.65)',
   },
-  authorText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
-  titleText: { color: '#F1F5F9', fontSize: 13, lineHeight: 18 },
+  titleText: { color: '#F5F5F5', fontSize: 13, lineHeight: 17 },
 });

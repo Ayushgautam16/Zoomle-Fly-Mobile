@@ -1,27 +1,35 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 import { useThemeTokens } from '../hooks/useThemeTokens';
 
+const DARK_MARK = require('../../assets/zoomlefly-logo-mark.png');
+const LIGHT_MARK = require('../../assets/zoomlefly-logo-mark-light.png');
+
+/**
+ * Monochrome Zoomlefly app logo mark + single-word "Zoomlefly" wordmark (zero gap).
+ */
 export function ZoomleLogo({ size = 26, showText = true }: { size?: number; showText?: boolean }) {
-  const { tokens } = useThemeTokens();
+  const { tokens, isDark } = useThemeTokens();
   return (
     <View style={styles.row}>
-      <View
-        style={[
-          styles.badge,
-          {
-            width: size,
-            height: size,
-            borderRadius: Math.round(size * 0.28),
-            backgroundColor: tokens.primary,
-          },
-        ]}
-      >
-        <Ionicons name="paper-plane" size={Math.round(size * 0.56)} color="#FFFFFF" />
-      </View>
+      <Image
+        source={isDark ? LIGHT_MARK : DARK_MARK}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: Math.round(size * 0.24),
+        }}
+        contentFit="contain"
+        accessibilityLabel="Zoomlefly logo"
+      />
       {showText && (
-        <Text style={[styles.label, { color: tokens.textPrimary, fontSize: Math.round(size * 0.72) }]}>
-          Zoomle Fly
+        <Text
+          style={[
+            styles.label,
+            { color: tokens.textPrimary, fontSize: Math.round(size * 0.78) },
+          ]}
+        >
+          Zoomlefly
         </Text>
       )}
     </View>
@@ -29,7 +37,6 @@ export function ZoomleLogo({ size = 26, showText = true }: { size?: number; show
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  badge: { alignItems: 'center', justifyContent: 'center' },
-  label: { fontWeight: '700', letterSpacing: -0.3 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  label: { fontWeight: '800', letterSpacing: -0.7 },
 });

@@ -5,10 +5,25 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FloatingDalleButton } from '../src/components/FloatingDalleButton';
 import { useThemeTokens } from '../src/hooks/useThemeTokens';
 import type { SupportedLocale } from '../src/localization';
+import { saveAuthTokens } from '../src/security/secureStorage';
 import { apiFetch } from '../src/services/apiClient';
 import { useAuthStore } from '../src/store/useAuthStore';
 import { usePreferencesStore } from '../src/store/usePreferencesStore';
 
+interface SessionIdentity {
+  id: string;
+  handle: string;
+  displayName: string;
+  avatarUrl?: string | null;
+  preferredLanguage: SupportedLocale;
+}
+
+/**
+ * Root shell for Zoomlefly.
+ * When EXPO_PUBLIC_DEMO_AUTO_LOGIN === 'true' (local UAT demo only), automatically requests
+ * a server-signed demo session from POST /auth/demo-session (strictly disabled in production).
+ * Zero passwords or secrets are ever embedded in the client bundle.
+ */
 export default function RootLayout() {
   const { isDark } = useThemeTokens();
   const setUser = useAuthStore((s) => s.setUser);
@@ -16,20 +31,45 @@ export default function RootLayout() {
   const setLocale = usePreferencesStore((s) => s.setLocale);
 
   useEffect(() => {
-    void apiFetch<{ data: { id: string; handle: string; displayName: string; preferredLanguage: SupportedLocale } }>('/auth/me')
-      .then((res) => {
+    let active = true;
+    const init = async () => {
+      try {
+        const res = await apiFetch<{ data: SessionIdentity }>('/auth/me');
+        if (!active) return;
         setUser(res.data);
         setLocale(res.data.preferredLanguage);
-      })
-      .catch(() => setUser(null))
-      .finally(() => setChecked(true));
+      } catch {
+        // Optional UAT one-tap auto-login (server enforces DEMO_AUTO_LOGIN_ENABLED=true & non-production)
+        if (__DEV__ || process.env.EXPO_PUBLIC_DEMO_AUTO_LOGIN === 'true') {
+          try {
+            const demo = await apiFetch<{
+              data: { accessToken: string; refreshToken: string; user: SessionIdentity };
+            }>('/auth/demo-session', { method: 'POST' });
+            await saveAuthTokens(demo.data.accessToken, demo.data.refreshToken);
+            if (!active) return;
+            setUser(demo.data.user);
+            setLocale(demo.data.user.preferredLanguage);
+          } catch {
+            if (active) setUser(null);
+          }
+        } else if (active) {
+          setUser(null);
+        }
+      } finally {
+        if (active) setChecked(true);
+      }
+    };
+    void init();
+    return () => {
+      active = false;
+    };
   }, [setChecked, setLocale, setUser]);
 
   return (
     <SafeAreaProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false }} />
-      <FloatingDalleButton bottomOffset={80} />
+      <FloatingDalleButton bottomOffset={64} />
     </SafeAreaProvider>
   );
 }

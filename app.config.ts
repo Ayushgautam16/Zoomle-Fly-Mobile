@@ -1,11 +1,12 @@
 import type { ExpoConfig } from 'expo/config';
 
 const config: ExpoConfig = {
-  name: 'Zoomle Fly',
+  name: 'Zoomlefly',
   slug: 'zoomle-fly',
   version: '0.1.0',
   scheme: 'zoomlefly',
   orientation: 'portrait',
+  icon: './assets/zoomlefly-logo-mark.png',
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: 'com.zoomlefly.app',
