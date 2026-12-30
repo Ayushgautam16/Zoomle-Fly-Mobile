@@ -131,9 +131,12 @@ export default function CommunitiesTab() {
     <SafeAreaView style={[styles.root, { backgroundColor: tokens.canvas }]}>
       <View style={[styles.header, { backgroundColor: tokens.surface, borderBottomColor: tokens.divider }]}>
         <Text style={[styles.heading, { color: tokens.textPrimary }]}>Communities</Text>
-        <Pressable onPress={() => setShowCreate(true)} style={[styles.btn, { backgroundColor: tokens.primary }]}>
-          <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 13 }}>+ Create</Text>
-        </Pressable>
+          <Pressable
+            onPress={() => setShowCreate(true)}
+            style={[styles.btn, { backgroundColor: tokens.primary }]}
+          >
+            <Text style={{ color: tokens.onPrimary, fontWeight: '700', fontSize: 13 }}>+ Create</Text>
+          </Pressable>
       </View>
 
       {loading ? (
@@ -172,9 +175,9 @@ export default function CommunitiesTab() {
               >
                 <Text
                   style={{
-                    color: joinedIds.has(item.id) ? tokens.primary : '#FFFFFF',
-                    fontWeight: '600',
-                    fontSize: 13,
+                    color: joinedIds.has(item.id) ? tokens.textPrimary : tokens.onPrimary,
+                    fontWeight: '700',
+                    fontSize: 12,
                   }}
                 >
                   {joinedIds.has(item.id) ? 'Joined' : 'Join'}
@@ -214,7 +217,7 @@ export default function CommunitiesTab() {
               style={[styles.input, { flex: 1, backgroundColor: tokens.canvas, color: tokens.textPrimary, borderColor: tokens.divider }]}
             />
             <Pressable onPress={() => void submitPost()} style={[styles.btn, { backgroundColor: tokens.primary }]}>
-              <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Post</Text>
+              <Text style={{ color: tokens.onPrimary, fontWeight: '700' }}>Post</Text>
             </Pressable>
           </View>
         </SafeAreaView>
@@ -244,7 +247,7 @@ export default function CommunitiesTab() {
                 <Text style={{ color: tokens.textPrimary }}>Cancel</Text>
               </Pressable>
               <Pressable onPress={() => void createCommunity()} style={[styles.btn, { backgroundColor: tokens.primary }]}>
-                <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Create</Text>
+                <Text style={{ color: tokens.onPrimary, fontWeight: '700' }}>Create</Text>
               </Pressable>
             </View>
           </View>
@@ -256,13 +259,13 @@ export default function CommunitiesTab() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 14, borderBottomWidth: 1 },
-  heading: { fontSize: 20, fontWeight: '700' },
-  card: { padding: 14, borderRadius: 10, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  postCard: { padding: 14, borderRadius: 10, borderWidth: 1 },
-  btn: { minHeight: 36, paddingHorizontal: 14, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
-  inputRow: { flexDirection: 'row', gap: 8, padding: 12, borderTopWidth: 1, alignItems: 'center' },
-  input: { minHeight: 42, borderRadius: 8, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', padding: 20 },
-  sheet: { padding: 20, borderRadius: 12, borderWidth: 1, gap: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 0.75 },
+  heading: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
+  card: { padding: 12, borderRadius: 10, borderWidth: 0.75, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  postCard: { padding: 12, borderRadius: 10, borderWidth: 0.75 },
+  btn: { minHeight: 34, paddingHorizontal: 14, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
+  inputRow: { flexDirection: 'row', gap: 8, padding: 10, borderTopWidth: 0.75, alignItems: 'center' },
+  input: { minHeight: 40, borderRadius: 8, borderWidth: 0.75, paddingHorizontal: 12, fontSize: 14 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 20 },
+  sheet: { padding: 18, borderRadius: 14, borderWidth: 1, gap: 10 },
 });

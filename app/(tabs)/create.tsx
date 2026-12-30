@@ -116,7 +116,7 @@ export default function CreateTab() {
                 },
               ]}
             >
-              <Text style={{ color: mode === m ? tokens.primary : tokens.textSecondary, fontWeight: '700' }}>
+              <Text style={{ color: mode === m ? tokens.textPrimary : tokens.textSecondary, fontWeight: '700', fontSize: 13 }}>
                 {m === 'post' ? 'Post / Thread' : '24h Story'}
               </Text>
             </Pressable>
@@ -145,8 +145,8 @@ export default function CreateTab() {
         )}
 
         <Pressable onPress={() => void pickImage()} style={[styles.mediaBtn, { borderColor: tokens.divider, backgroundColor: tokens.surface }]}>
-          <Ionicons name="image-outline" size={20} color={tokens.primary} />
-          <Text style={{ color: tokens.primary, fontWeight: '600' }}>
+          <Ionicons name="image-outline" size={20} color={tokens.textPrimary} />
+          <Text style={{ color: tokens.textPrimary, fontWeight: '600' }}>
             {pickedUri ? 'Change selected photo' : 'Attach photo from gallery'}
           </Text>
         </Pressable>
@@ -166,7 +166,7 @@ export default function CreateTab() {
                 },
               ]}
             >
-              <Text style={{ color: visibility === v ? tokens.primary : tokens.textSecondary, fontWeight: '600', fontSize: 12 }}>
+              <Text style={{ color: visibility === v ? tokens.textPrimary : tokens.textSecondary, fontWeight: '700', fontSize: 12 }}>
                 {v.toUpperCase()}
               </Text>
             </Pressable>
@@ -174,7 +174,7 @@ export default function CreateTab() {
         </View>
 
         <Pressable disabled={loading} onPress={() => void onPublish()} style={[styles.primaryBtn, { backgroundColor: tokens.primary }]}>
-          {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>Publish</Text>}
+          {loading ? <ActivityIndicator color={tokens.onPrimary} /> : <Text style={{ color: tokens.onPrimary, fontWeight: '700', fontSize: 14 }}>Share</Text>}
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -183,7 +183,8 @@ export default function CreateTab() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  container: { padding: 16, gap: 12 },
+  contentContainerStyle: undefined,
+  container: { padding: 12, gap: 10 },
   title: { fontSize: 22, fontWeight: '700' },
   textarea: { minHeight: 110, borderRadius: 10, borderWidth: 1, padding: 12, fontSize: 15, textAlignVertical: 'top' },
   input: { minHeight: 46, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },

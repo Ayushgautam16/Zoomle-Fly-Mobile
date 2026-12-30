@@ -29,6 +29,28 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const onDemoEnter = async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await apiFetch<{
+        data: {
+          accessToken: string;
+          refreshToken: string;
+          user: { id: string; handle: string; displayName: string; avatarUrl?: string | null; preferredLanguage: SupportedLocale };
+        };
+      }>('/auth/demo-session', { method: 'POST' });
+      await saveAuthTokens(res.data.accessToken, res.data.refreshToken);
+      setUser(res.data.user);
+      setLocale(res.data.user.preferredLanguage);
+      router.replace('/(tabs)');
+    } catch (err) {
+      setError(err instanceof MobileApiError ? err.message : 'Demo login unavailable');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const onSubmit = async () => {
     setError(null);
     if (!identifier.trim() || !password) {
@@ -41,14 +63,14 @@ export default function LoginScreen() {
         data: {
           accessToken: string;
           refreshToken: string;
-          user: { id: string; handle: string; displayName: string; preferredLanguage: SupportedLocale };
+          user: { id: string; handle: string; displayName: string; avatarUrl?: string | null; preferredLanguage: SupportedLocale };
         };
       }>('/auth/login', {
         method: 'POST',
         body: JSON.stringify({
           identifier: identifier.trim(),
           password,
-          deviceName: 'Zoomle Fly Mobile',
+          deviceName: 'Zoomlefly Mobile',
         }),
       });
       await saveAuthTokens(res.data.accessToken, res.data.refreshToken);
@@ -65,13 +87,9 @@ export default function LoginScreen() {
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: tokens.canvas }]}>
       <View style={styles.container}>
-        <View style={{ alignItems: 'center', marginBottom: 12 }}>
-          <ZoomleLogo size={34} />
+        <View style={{ alignItems: 'center', marginBottom: 18 }}>
+          <ZoomleLogo size={42} />
         </View>
-        <Text style={[styles.title, { color: tokens.textPrimary }]}>{t.auth.signIn}</Text>
-        <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>
-          Connect with communities, video, learning, and Dalle AI across India & Nepal.
-        </Text>
 
         {error && (
           <Text style={[styles.error, { color: tokens.danger }]} accessibilityRole="alert">
@@ -90,7 +108,7 @@ export default function LoginScreen() {
           keyboardType="email-address"
           textContentType="username"
           autoComplete="email"
-          style={[styles.input, { backgroundColor: tokens.surface, color: tokens.textPrimary, borderColor: tokens.divider }]}
+          style={[styles.input, { backgroundColor: tokens.elevated, color: tokens.textPrimary, borderColor: tokens.divider }]}
         />
         <TextInput
           value={password}
@@ -98,15 +116,21 @@ export default function LoginScreen() {
           placeholder={t.auth.passwordPlaceholder}
           placeholderTextColor={tokens.textSecondary}
           secureTextEntry
-          style={[styles.input, { backgroundColor: tokens.surface, color: tokens.textPrimary, borderColor: tokens.divider }]}
+          style={[styles.input, { backgroundColor: tokens.elevated, color: tokens.textPrimary, borderColor: tokens.divider }]}
         />
 
         <Pressable disabled={loading} onPress={() => void onSubmit()} style={[styles.primaryBtn, { backgroundColor: tokens.primary }]}>
-          {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryBtnText}>{t.auth.signIn}</Text>}
+          {loading ? <ActivityIndicator color={tokens.onPrimary} /> : <Text style={[styles.primaryBtnText, { color: tokens.onPrimary }]}>{t.auth.signIn}</Text>}
         </Pressable>
 
+        {(__DEV__ || process.env.EXPO_PUBLIC_DEMO_AUTO_LOGIN === 'true') && (
+          <Pressable disabled={loading} onPress={() => void onDemoEnter()} style={[styles.demoBtn, { borderColor: tokens.divider, backgroundColor: tokens.surface }]}>
+            <Text style={{ color: tokens.textPrimary, fontSize: 14, fontWeight: '700' }}>{t.auth.demoContinue}</Text>
+          </Pressable>
+        )}
+
         <Pressable onPress={() => router.push('/(auth)/register')} style={styles.linkBtn}>
-          <Text style={{ color: tokens.primary, fontSize: 14, fontWeight: '600' }}>{t.auth.newHere}</Text>
+          <Text style={{ color: tokens.textSecondary, fontSize: 13, fontWeight: '600' }}>{t.auth.newHere}</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -115,12 +139,11 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  container: { flex: 1, justifyContent: 'center', padding: 24, gap: 12 },
-  title: { fontSize: 24, fontWeight: '700', textAlign: 'center' },
-  subtitle: { fontSize: 13, marginBottom: 8, textAlign: 'center', lineHeight: 19 },
-  error: { fontSize: 13, textAlign: 'center' },
-  input: { minHeight: 48, borderRadius: 10, borderWidth: 1, paddingHorizontal: 14, fontSize: 15 },
-  primaryBtn: { minHeight: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
-  linkBtn: { paddingVertical: 12, alignItems: 'center' },
+  container: { flex: 1, justifyContent: 'center', padding: 20, gap: 10 },
+  error: { fontSize: 13, textAlign: 'center', marginBottom: 4 },
+  input: { height: 46, borderRadius: 10, borderWidth: 0.75, paddingHorizontal: 14, fontSize: 14 },
+  primaryBtn: { height: 46, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  primaryBtnText: { fontSize: 14, fontWeight: '700' },
+  demoBtn: { height: 44, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  linkBtn: { paddingVertical: 10, alignItems: 'center' },
 });
