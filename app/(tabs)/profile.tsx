@@ -18,7 +18,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeTokens } from '../../src/hooks/useThemeTokens';
 import { MOBILE_STRINGS, type SupportedLocale } from '../../src/localization';
-import { clearAuthTokens } from '../../src/security/secureStorage';
+import { clearAuthTokens, saveAuthTokens } from '../../src/security/secureStorage';
 import { apiFetch, MobileApiError, resolveMediaUrl } from '../../src/services/apiClient';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { usePreferencesStore } from '../../src/store/usePreferencesStore';
@@ -63,36 +63,74 @@ export default function ProfileTab() {
   const [showSettings, setShowSettings] = useState(false);
   const [editName, setEditName] = useState('');
   const [editBio, setEditBio] = useState('');
+  const [demoPersonas, setDemoPersonas] = useState<Array<{ key: string; label: string; roleTag: string }>>([]);
+  const [switchingPersona, setSwitchingPersona] = useState<string | null>(null);
+
+  const loadProfile = async () => {
+    setLoading(true);
+    try {
+      const [res, myPosts] = await Promise.all([
+        apiFetch<{ data: UserMe }>('/users/me'),
+        apiFetch<{ data: MyPostTile[] }>('/posts/mine').catch(() => ({ data: [] as MyPostTile[] })),
+      ]);
+      setMe(res.data);
+      setTiles(myPosts.data);
+      setLocale(res.data.preferredLanguage);
+      setUser({
+        id: res.data.id,
+        handle: res.data.profile?.handle ?? 'user',
+        displayName: res.data.profile?.displayName ?? 'Zoomlefly Member',
+        avatarUrl: res.data.profile?.avatarAssetId
+          ? `/api/v1/media/${res.data.profile.avatarAssetId}`
+          : null,
+        preferredLanguage: res.data.preferredLanguage,
+      });
+    } catch (err) {
+      if (err instanceof MobileApiError && err.status === 401) {
+        setMe(null);
+        setUser(null);
+      } else {
+        setError(err instanceof Error ? err.message : 'Unable to load profile');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    void Promise.all([
-      apiFetch<{ data: UserMe }>('/users/me'),
-      apiFetch<{ data: MyPostTile[] }>('/posts/mine').catch(() => ({ data: [] as MyPostTile[] })),
-    ])
-      .then(([res, myPosts]) => {
-        setMe(res.data);
-        setTiles(myPosts.data);
-        setLocale(res.data.preferredLanguage);
-        setUser({
-          id: res.data.id,
-          handle: res.data.profile?.handle ?? 'user',
-          displayName: res.data.profile?.displayName ?? 'Zoomlefly Member',
-          avatarUrl: res.data.profile?.avatarAssetId
-            ? `/api/v1/media/${res.data.profile.avatarAssetId}`
-            : null,
-          preferredLanguage: res.data.preferredLanguage,
-        });
-      })
-      .catch((err) => {
-        if (err instanceof MobileApiError && err.status === 401) {
-          setMe(null);
-          setUser(null);
-        } else {
-          setError(err instanceof Error ? err.message : 'Unable to load profile');
-        }
-      })
-      .finally(() => setLoading(false));
-  }, [setLocale, setUser]);
+    void loadProfile();
+    if (__DEV__ || process.env.EXPO_PUBLIC_DEMO_AUTO_LOGIN === 'true') {
+      void apiFetch<{ data: Array<{ key: string; label: string; roleTag: string }> }>('/auth/demo-personas')
+        .then((r) => setDemoPersonas(r.data))
+        .catch(() => setDemoPersonas([]));
+    }
+  }, []);
+
+  const switchDemoProfile = async (personaKey: string) => {
+    setSwitchingPersona(personaKey);
+    try {
+      const res = await apiFetch<{
+        data: {
+          accessToken: string;
+          refreshToken: string;
+          user: { id: string; handle: string; displayName: string; avatarUrl?: string | null; preferredLanguage: SupportedLocale };
+        };
+      }>('/auth/demo-session', {
+        method: 'POST',
+        body: JSON.stringify({ personaKey }),
+      });
+      await saveAuthTokens(res.data.accessToken, res.data.refreshToken);
+      setUser(res.data.user);
+      setLocale(res.data.user.preferredLanguage);
+      setShowSettings(false);
+      await loadProfile();
+      Alert.alert('Demo Switched', `Now viewing as @${res.data.user.handle}.`);
+    } catch (err) {
+      Alert.alert('Switch failed', err instanceof Error ? err.message : 'Unable to switch persona');
+    } finally {
+      setSwitchingPersona(null);
+    }
+  };
 
   const togglePrivate = async (isPrivate: boolean) => {
     if (!me) return;
@@ -345,6 +383,40 @@ export default function ProfileTab() {
                 ))}
               </View>
             </View>
+            {demoPersonas.length > 0 && (
+              <View style={[styles.settingCard, { backgroundColor: tokens.elevated, borderColor: tokens.divider }]}>
+                <Text style={{ color: tokens.textPrimary, fontSize: 14, fontWeight: '700' }}>
+                  Switch Demo Profile (UAT Only)
+                </Text>
+                <Text style={{ color: tokens.textSecondary, fontSize: 11, marginBottom: 4 }}>
+                  Customer personas only — admin &amp; advertiser access requires separate sign-in.
+                </Text>
+                {demoPersonas.map((p) => (
+                  <Pressable
+                    key={p.key}
+                    disabled={switchingPersona !== null}
+                    onPress={() => void switchDemoProfile(p.key)}
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      paddingVertical: 8,
+                      borderTopWidth: 0.5,
+                      borderTopColor: tokens.divider,
+                    }}
+                  >
+                    <View>
+                      <Text style={{ color: tokens.textPrimary, fontWeight: '600', fontSize: 13 }}>{p.label}</Text>
+                      <Text style={{ color: tokens.textSecondary, fontSize: 11 }}>{p.roleTag}</Text>
+                    </View>
+                    <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 11 }}>
+                      {switchingPersona === p.key ? '…' : 'Switch'}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+
             <Pressable onPress={() => void logout()} style={[styles.actionBtn, { borderColor: tokens.danger, height: 46 }]}>
               <Text style={{ color: tokens.danger, fontWeight: '700' }}>{t.auth.signOut}</Text>
             </Pressable>
