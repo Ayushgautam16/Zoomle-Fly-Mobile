@@ -13,8 +13,8 @@ const config: ExpoConfig = {
     supportsTablet: true,
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
-      NSCameraUsageDescription: 'Zoomle Fly uses the camera to capture photos and short videos for posts, stories, and reels.',
-      NSPhotoLibraryUsageDescription: 'Zoomle Fly accesses your photo library so you can attach images and videos to posts and profiles.',
+      NSCameraUsageDescription: 'Zoomlefly uses the camera to capture photos and short videos for posts, stories, and reels.',
+      NSPhotoLibraryUsageDescription: 'Zoomlefly accesses your photo library so you can attach images and videos to posts and profiles.',
     },
   },
   android: {
@@ -31,7 +31,7 @@ const config: ExpoConfig = {
     [
       'expo-image-picker',
       {
-        photosPermission: 'Allow Zoomle Fly to access your photos for posts, stories, and profile pictures.',
+        photosPermission: 'Allow Zoomlefly to access your photos for posts, stories, and profile pictures.',
       },
     ],
   ],
