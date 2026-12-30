@@ -183,7 +183,6 @@ export default function CreateTab() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  contentContainerStyle: undefined,
   container: { padding: 12, gap: 10 },
   title: { fontSize: 22, fontWeight: '700' },
   textarea: { minHeight: 110, borderRadius: 10, borderWidth: 1, padding: 12, fontSize: 15, textAlignVertical: 'top' },

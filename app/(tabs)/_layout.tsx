@@ -40,8 +40,8 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: t.tabs.home,
-          tabBarIcon: ({ focused, color }) => (
-            <Ionicons name={focused ? 'home' : 'home-outline'} size={24} color={color} />
+          tabBarIcon: ({ focused }) => (
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={24} color={focused ? tokens.textPrimary : tokens.textSecondary} />
           ),
         }}
       />
@@ -49,8 +49,8 @@ export default function TabsLayout() {
         name="reels"
         options={{
           title: t.tabs.reels,
-          tabBarIcon: ({ focused, color }) => (
-            <Ionicons name={focused ? 'play-circle' : 'play-circle-outline'} size={25} color={color} />
+          tabBarIcon: ({ focused }) => (
+            <Ionicons name={focused ? 'play-circle' : 'play-circle-outline'} size={25} color={focused ? tokens.textPrimary : tokens.textSecondary} />
           ),
         }}
       />
@@ -58,8 +58,8 @@ export default function TabsLayout() {
         name="create"
         options={{
           title: t.tabs.create,
-          tabBarIcon: ({ focused, color }) => (
-            <Ionicons name={focused ? 'add-circle' : 'add-circle-outline'} size={26} color={color} />
+          tabBarIcon: ({ focused }) => (
+            <Ionicons name={focused ? 'add-circle' : 'add-circle-outline'} size={26} color={focused ? tokens.textPrimary : tokens.textSecondary} />
           ),
         }}
       />
@@ -67,8 +67,8 @@ export default function TabsLayout() {
         name="communities"
         options={{
           title: t.tabs.communities,
-          tabBarIcon: ({ focused, color }) => (
-            <Ionicons name={focused ? 'compass' : 'compass-outline'} size={25} color={color} />
+          tabBarIcon: ({ focused }) => (
+            <Ionicons name={focused ? 'compass' : 'compass-outline'} size={25} color={focused ? tokens.textPrimary : tokens.textSecondary} />
           ),
         }}
       />
@@ -76,7 +76,7 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: t.tabs.profile,
-          tabBarIcon: ({ focused, color }) =>
+          tabBarIcon: ({ focused }) =>
             avatarUri ? (
               <View
                 style={{
@@ -91,7 +91,7 @@ export default function TabsLayout() {
                 <Image source={{ uri: avatarUri }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
               </View>
             ) : (
-              <Ionicons name={focused ? 'person-circle' : 'person-circle-outline'} size={26} color={color} />
+              <Ionicons name={focused ? 'person-circle' : 'person-circle-outline'} size={26} color={focused ? tokens.textPrimary : tokens.textSecondary} />
             ),
         }}
       />

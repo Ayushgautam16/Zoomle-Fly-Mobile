@@ -87,7 +87,7 @@ export default function SearchScreen() {
           style={[styles.input, { backgroundColor: tokens.canvas, color: tokens.textPrimary, borderColor: tokens.divider }]}
         />
         <Pressable onPress={() => void search()} style={[styles.searchBtn, { backgroundColor: tokens.primary }]}>
-          <Ionicons name="search" size={18} color="#FFFFFF" />
+          <Ionicons name="search" size={18} color={tokens.onPrimary} />
         </Pressable>
       </View>
 
@@ -118,7 +118,7 @@ export default function SearchScreen() {
                   },
                 ]}
               >
-                <Text style={{ color: item.isFollowing ? tokens.primary : '#FFFFFF', fontWeight: '600', fontSize: 13 }}>
+                <Text style={{ color: item.isFollowing ? tokens.primary : tokens.onPrimary, fontWeight: '700', fontSize: 12 }}>
                   {item.isFollowing ? 'Following' : 'Follow'}
                 </Text>
               </Pressable>
@@ -132,10 +132,10 @@ export default function SearchScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', padding: 10, gap: 8, borderBottomWidth: 1 },
-  iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  input: { flex: 1, minHeight: 42, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },
-  searchBtn: { width: 42, height: 42, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  card: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 10, borderWidth: 1, gap: 10 },
-  followBtn: { minHeight: 36, paddingHorizontal: 14, borderRadius: 8, justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8, gap: 6, borderBottomWidth: 0.75 },
+  iconBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, minHeight: 40, borderRadius: 20, borderWidth: 0.75, paddingHorizontal: 14, fontSize: 14 },
+  searchBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  card: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 10, borderWidth: 0.75, gap: 10 },
+  followBtn: { minHeight: 34, paddingHorizontal: 14, borderRadius: 8, justifyContent: 'center' },
 });

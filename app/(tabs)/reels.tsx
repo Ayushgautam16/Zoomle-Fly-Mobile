@@ -222,6 +222,9 @@ export default function ReelsTab() {
           data={reels}
           keyExtractor={(item) => item.id}
           pagingEnabled
+          snapToInterval={listHeight}
+          snapToAlignment="start"
+          decelerationRate="fast"
           initialNumToRender={1}
           maxToRenderPerBatch={2}
           windowSize={3}
@@ -268,12 +271,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rightStack: { position: 'absolute', right: 12, bottom: 92, gap: 18, alignItems: 'center' },
+  rightStack: { position: 'absolute', right: 12, bottom: 122, gap: 16, alignItems: 'center' },
   metric: { alignItems: 'center', gap: 3 },
   metricLabel: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
   bottomOverlay: {
     paddingHorizontal: 14,
-    paddingBottom: 18,
+    paddingBottom: 26,
     paddingRight: 112,
     gap: 6,
   },

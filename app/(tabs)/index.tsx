@@ -130,7 +130,7 @@ export default function HomeScreen() {
     } else {
       setLoading(false);
     }
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user?.id, bootstrap]);
 
   const enterDemo = async () => {
     setLoading(true);

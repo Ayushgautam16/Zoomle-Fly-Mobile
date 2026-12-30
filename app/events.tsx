@@ -56,7 +56,7 @@ export default function EventsScreen() {
                   {item.registeredCount} / {item.capacity} registered
                 </Text>
                 <Pressable onPress={() => void rsvp(item)} style={[styles.btn, { backgroundColor: tokens.primary }]}>
-                  <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 13 }}>Register</Text>
+                  <Text style={{ color: tokens.onPrimary, fontWeight: '700', fontSize: 12 }}>Register</Text>
                 </Pressable>
               </View>
             </View>

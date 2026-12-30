@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
@@ -13,14 +14,14 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeTokens } from '../src/hooks/useThemeTokens';
-import { apiFetch, MobileApiError } from '../src/services/apiClient';
+import { apiFetch, MobileApiError, resolveMediaUrl } from '../src/services/apiClient';
 import { useAuthStore } from '../src/store/useAuthStore';
 
 interface ConvRow {
   id: string;
   isLocked: boolean;
   lastMessageAt: string;
-  peer?: { userId: string; handle: string | null; displayName: string | null };
+  peer?: { userId: string; handle: string | null; displayName: string | null; avatarUrl?: string | null };
 }
 
 interface MsgRow {
@@ -148,8 +149,14 @@ export default function MessagesScreen() {
                 onPress={() => void openConv(item)}
                 style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}
               >
-                <View style={[styles.avatar, { backgroundColor: tokens.selectedSurface }]}>
-                  <Ionicons name={item.isLocked ? 'lock-closed' : 'person'} size={18} color={tokens.primary} />
+                <View style={[styles.avatar, { backgroundColor: tokens.elevated, overflow: 'hidden' }]}>
+                  {item.isLocked ? (
+                    <Ionicons name="lock-closed" size={18} color={tokens.textPrimary} />
+                  ) : item.peer?.avatarUrl && resolveMediaUrl(item.peer.avatarUrl) ? (
+                    <Image source={{ uri: resolveMediaUrl(item.peer.avatarUrl)! }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                  ) : (
+                    <Ionicons name="person" size={18} color={tokens.textPrimary} />
+                  )}
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 15 }}>
@@ -182,7 +189,7 @@ export default function MessagesScreen() {
             style={[styles.input, { width: '100%', backgroundColor: tokens.canvas, color: tokens.textPrimary, borderColor: tokens.divider }]}
           />
           <Pressable onPress={() => void unlock()} style={[styles.primaryBtn, { backgroundColor: tokens.primary }]}>
-            <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Unlock Chat</Text>
+            <Text style={{ color: tokens.onPrimary, fontWeight: '700' }}>Unlock Chat</Text>
           </Pressable>
         </View>
       ) : (
@@ -205,7 +212,7 @@ export default function MessagesScreen() {
                     },
                   ]}
                 >
-                  <Text style={{ color: mine ? '#FFFFFF' : tokens.textPrimary, fontSize: 14 }}>{item.body}</Text>
+                  <Text style={{ color: mine ? tokens.onPrimary : tokens.textPrimary, fontSize: 14 }}>{item.body}</Text>
                 </View>
               );
             }}
@@ -219,7 +226,7 @@ export default function MessagesScreen() {
               style={[styles.input, { flex: 1, backgroundColor: tokens.canvas, color: tokens.textPrimary, borderColor: tokens.divider }]}
             />
             <Pressable onPress={() => void sendMsg()} style={[styles.sendBtn, { backgroundColor: tokens.primary }]}>
-              <Ionicons name="send" size={18} color="#FFFFFF" />
+              <Ionicons name="arrow-up" size={18} color={tokens.onPrimary} />
             </Pressable>
           </View>
         </>
@@ -230,15 +237,15 @@ export default function MessagesScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', padding: 10, borderBottomWidth: 1, gap: 8 },
-  iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  title: { flex: 1, fontSize: 17, fontWeight: '700' },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 10, borderWidth: 1 },
-  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  lockCard: { margin: 20, padding: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', gap: 12 },
-  input: { minHeight: 44, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },
-  primaryBtn: { width: '100%', minHeight: 46, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  bubble: { maxWidth: '80%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14 },
-  footer: { flexDirection: 'row', gap: 8, padding: 12, borderTopWidth: 1, alignItems: 'center' },
-  sendBtn: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8, borderBottomWidth: 0.75, gap: 6 },
+  iconBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+  title: { flex: 1, fontSize: 17, fontWeight: '800', letterSpacing: -0.3 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, borderWidth: 0.75 },
+  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  lockCard: { margin: 16, padding: 20, borderRadius: 12, borderWidth: 0.75, alignItems: 'center', gap: 10 },
+  input: { minHeight: 42, borderRadius: 21, borderWidth: 0.75, paddingHorizontal: 14, fontSize: 14 },
+  primaryBtn: { width: '100%', minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  bubble: { maxWidth: '80%', paddingHorizontal: 13, paddingVertical: 9, borderRadius: 16 },
+  footer: { flexDirection: 'row', gap: 8, padding: 10, borderTopWidth: 0.75, alignItems: 'center' },
+  sendBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
 });

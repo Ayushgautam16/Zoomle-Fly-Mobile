@@ -115,7 +115,7 @@ export default function ChallengesScreen() {
               </View>
             ))}
             <Pressable onPress={() => void submit()} style={[styles.primaryBtn, { backgroundColor: tokens.primary }]}>
-              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>Submit Answers</Text>
+              <Text style={{ color: tokens.onPrimary, fontWeight: '700', fontSize: 14 }}>Submit Answers</Text>
             </Pressable>
           </ScrollView>
         </SafeAreaView>

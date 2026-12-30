@@ -84,11 +84,11 @@ export default function RegisterScreen() {
         <TextInput value={password} onChangeText={setPassword} placeholder={t.auth.passwordPlaceholder} placeholderTextColor={tokens.textSecondary} secureTextEntry style={[styles.input, { backgroundColor: tokens.surface, color: tokens.textPrimary, borderColor: tokens.divider }]} />
 
         <Pressable disabled={loading} onPress={() => void onSubmit()} style={[styles.primaryBtn, { backgroundColor: tokens.primary }]}>
-          {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryBtnText}>{t.auth.signUp}</Text>}
+          {loading ? <ActivityIndicator color={tokens.onPrimary} /> : <Text style={[styles.primaryBtnText, { color: tokens.onPrimary }]}>{t.auth.signUp}</Text>}
         </Pressable>
 
         <Pressable onPress={() => router.back()} style={styles.linkBtn}>
-          <Text style={{ color: tokens.primary, fontSize: 14, fontWeight: '600' }}>{t.auth.haveAccount}</Text>
+          <Text style={{ color: tokens.textSecondary, fontSize: 13, fontWeight: '600' }}>{t.auth.haveAccount}</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -102,6 +102,6 @@ const styles = StyleSheet.create({
   error: { fontSize: 13, textAlign: 'center' },
   input: { minHeight: 48, borderRadius: 10, borderWidth: 1, paddingHorizontal: 14, fontSize: 15 },
   primaryBtn: { minHeight: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  primaryBtnText: { fontSize: 14, fontWeight: '700' },
   linkBtn: { paddingVertical: 12, alignItems: 'center' },
 });

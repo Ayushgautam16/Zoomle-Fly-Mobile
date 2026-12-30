@@ -84,7 +84,7 @@ export default function SubscriptionsScreen() {
                 }
                 style={[styles.btn, { backgroundColor: tokens.primary, marginTop: 8 }]}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Select Plan (Test Mode)</Text>
+                <Text style={{ color: tokens.onPrimary, fontWeight: '700' }}>Select Plan (Test Mode)</Text>
               </Pressable>
             </View>
           ))}

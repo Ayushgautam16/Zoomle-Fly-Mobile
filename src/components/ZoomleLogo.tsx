@@ -2,8 +2,10 @@ import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 import { useThemeTokens } from '../hooks/useThemeTokens';
 
-const DARK_MARK = require('../../assets/zoomlefly-logo-mark.png');
-const LIGHT_MARK = require('../../assets/zoomlefly-logo-mark-light.png');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const DARK_MARK = require('../../assets/zoomlefly-logo-mark.png') as number;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const LIGHT_MARK = require('../../assets/zoomlefly-logo-mark-light.png') as number;
 
 /**
  * Monochrome Zoomlefly app logo mark + single-word "Zoomlefly" wordmark (zero gap).

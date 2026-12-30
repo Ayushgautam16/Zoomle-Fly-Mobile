@@ -162,7 +162,7 @@ export default function ProfileTab() {
         </Text>
         <View style={{ flexDirection: 'row', gap: 4 }}>
           <Pressable onPress={() => router.push('/(tabs)/create')} style={styles.iconBtn}>
-            <Ionicons name="add-box-outline" size={23} color={tokens.textPrimary} />
+            <Ionicons name="add-circle-outline" size={24} color={tokens.textPrimary} />
           </Pressable>
           <Pressable onPress={() => setShowSettings(true)} style={styles.iconBtn}>
             <Ionicons name="menu-outline" size={26} color={tokens.textPrimary} />

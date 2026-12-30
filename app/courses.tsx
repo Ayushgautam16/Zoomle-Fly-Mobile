@@ -58,7 +58,7 @@ export default function CoursesScreen() {
                 </Text>
               </View>
               <Pressable onPress={() => void enroll(item)} style={[styles.btn, { backgroundColor: tokens.primary }]}>
-                <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 13 }}>Enroll</Text>
+                <Text style={{ color: tokens.onPrimary, fontWeight: '700', fontSize: 12 }}>Enroll</Text>
               </Pressable>
             </View>
           )}
