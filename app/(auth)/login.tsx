@@ -6,22 +6,23 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useColorScheme,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { DARK_THEME, LIGHT_THEME } from '../../src/config/theme';
+import { ZoomleLogo } from '../../src/components/ZoomleLogo';
+import { useThemeTokens } from '../../src/hooks/useThemeTokens';
+import { MOBILE_STRINGS, type SupportedLocale } from '../../src/localization';
 import { saveAuthTokens } from '../../src/security/secureStorage';
 import { apiFetch, MobileApiError } from '../../src/services/apiClient';
+import { useAuthStore } from '../../src/store/useAuthStore';
 import { usePreferencesStore } from '../../src/store/usePreferencesStore';
 
 export default function LoginScreen() {
-  const systemScheme = useColorScheme();
-  const themeMode = usePreferencesStore((s) => s.themeMode);
-  const tokens =
-    themeMode === 'dark' || (themeMode === 'system' && systemScheme === 'dark')
-      ? DARK_THEME
-      : LIGHT_THEME;
+  const { tokens } = useThemeTokens();
+  const locale = usePreferencesStore((s) => s.locale);
+  const setLocale = usePreferencesStore((s) => s.setLocale);
+  const setUser = useAuthStore((s) => s.setUser);
+  const t = MOBILE_STRINGS[locale];
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -37,7 +38,11 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const res = await apiFetch<{
-        data: { accessToken: string; refreshToken: string };
+        data: {
+          accessToken: string;
+          refreshToken: string;
+          user: { id: string; handle: string; displayName: string; preferredLanguage: SupportedLocale };
+        };
       }>('/auth/login', {
         method: 'POST',
         body: JSON.stringify({
@@ -47,7 +52,9 @@ export default function LoginScreen() {
         }),
       });
       await saveAuthTokens(res.data.accessToken, res.data.refreshToken);
-      router.replace('/(tabs)/profile');
+      setUser(res.data.user);
+      setLocale(res.data.user.preferredLanguage);
+      router.replace('/(tabs)');
     } catch (err) {
       setError(err instanceof MobileApiError ? err.message : 'Unable to reach server');
     } finally {
@@ -58,13 +65,16 @@ export default function LoginScreen() {
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: tokens.canvas }]}>
       <View style={styles.container}>
-        <Text style={[styles.title, { color: tokens.textPrimary }]}>Sign in to Zoomle Fly</Text>
+        <View style={{ alignItems: 'center', marginBottom: 12 }}>
+          <ZoomleLogo size={34} />
+        </View>
+        <Text style={[styles.title, { color: tokens.textPrimary }]}>{t.auth.signIn}</Text>
         <Text style={[styles.subtitle, { color: tokens.textSecondary }]}>
-          Tokens stored in native SecureStore
+          Connect with communities, video, learning, and Dalle AI across India & Nepal.
         </Text>
 
         {error && (
-          <Text style={[styles.error, { color: '#DC2626' }]} accessibilityRole="alert">
+          <Text style={[styles.error, { color: tokens.danger }]} accessibilityRole="alert">
             {error}
           </Text>
         )}
@@ -72,42 +82,26 @@ export default function LoginScreen() {
         <TextInput
           value={identifier}
           onChangeText={setIdentifier}
-          placeholder="Email, phone, or handle"
+          placeholder={t.auth.identifierPlaceholder}
           placeholderTextColor={tokens.textSecondary}
           autoCapitalize="none"
-          style={[
-            styles.input,
-            { backgroundColor: tokens.surface, color: tokens.textPrimary, borderColor: tokens.divider },
-          ]}
+          style={[styles.input, { backgroundColor: tokens.surface, color: tokens.textPrimary, borderColor: tokens.divider }]}
         />
         <TextInput
           value={password}
           onChangeText={setPassword}
-          placeholder="Password"
+          placeholder={t.auth.passwordPlaceholder}
           placeholderTextColor={tokens.textSecondary}
           secureTextEntry
-          style={[
-            styles.input,
-            { backgroundColor: tokens.surface, color: tokens.textPrimary, borderColor: tokens.divider },
-          ]}
+          style={[styles.input, { backgroundColor: tokens.surface, color: tokens.textPrimary, borderColor: tokens.divider }]}
         />
 
-        <Pressable
-          disabled={loading}
-          onPress={() => void onSubmit()}
-          style={[styles.primaryBtn, { backgroundColor: tokens.primary }]}
-        >
-          {loading ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={styles.primaryBtnText}>Sign In</Text>
-          )}
+        <Pressable disabled={loading} onPress={() => void onSubmit()} style={[styles.primaryBtn, { backgroundColor: tokens.primary }]}>
+          {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryBtnText}>{t.auth.signIn}</Text>}
         </Pressable>
 
         <Pressable onPress={() => router.push('/(auth)/register')} style={styles.linkBtn}>
-          <Text style={{ color: tokens.primary, fontSize: 14, fontWeight: '500' }}>
-            New here? Create an account
-          </Text>
+          <Text style={{ color: tokens.primary, fontSize: 14, fontWeight: '600' }}>{t.auth.newHere}</Text>
         </Pressable>
       </View>
     </SafeAreaView>
@@ -117,11 +111,11 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   container: { flex: 1, justifyContent: 'center', padding: 24, gap: 12 },
-  title: { fontSize: 22, fontWeight: '700' },
-  subtitle: { fontSize: 13, marginBottom: 8 },
-  error: { fontSize: 13 },
-  input: { minHeight: 48, borderRadius: 8, borderWidth: 1, paddingHorizontal: 14, fontSize: 15 },
-  primaryBtn: { minHeight: 48, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  primaryBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
+  title: { fontSize: 24, fontWeight: '700', textAlign: 'center' },
+  subtitle: { fontSize: 13, marginBottom: 8, textAlign: 'center', lineHeight: 19 },
+  error: { fontSize: 13, textAlign: 'center' },
+  input: { minHeight: 48, borderRadius: 10, borderWidth: 1, paddingHorizontal: 14, fontSize: 15 },
+  primaryBtn: { minHeight: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  primaryBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   linkBtn: { paddingVertical: 12, alignItems: 'center' },
 });

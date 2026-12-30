@@ -1,0 +1,244 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useThemeTokens } from '../src/hooks/useThemeTokens';
+import { apiFetch, MobileApiError } from '../src/services/apiClient';
+import { useAuthStore } from '../src/store/useAuthStore';
+
+interface ConvRow {
+  id: string;
+  isLocked: boolean;
+  lastMessageAt: string;
+  peer?: { userId: string; handle: string | null; displayName: string | null };
+}
+
+interface MsgRow {
+  id: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+}
+
+export default function MessagesScreen() {
+  const { tokens } = useThemeTokens();
+  const me = useAuthStore((s) => s.user);
+  const [convs, setConvs] = useState<ConvRow[]>([]);
+  const [active, setActive] = useState<ConvRow | null>(null);
+  const [messages, setMessages] = useState<MsgRow[]>([]);
+  const [unlockToken, setUnlockToken] = useState<string | null>(null);
+  const [pinPrompt, setPinPrompt] = useState('');
+  const [needsPin, setNeedsPin] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  const loadConvs = async () => {
+    setLoading(true);
+    try {
+      const res = await apiFetch<{ data: ConvRow[] }>('/messages/conversations');
+      setConvs(res.data);
+    } catch {
+      setConvs([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadConvs();
+  }, []);
+
+  const openConv = async (conv: ConvRow, tokenOverride?: string) => {
+    setActive(conv);
+    setNeedsPin(false);
+    setMessages([]);
+    const tok = tokenOverride ?? (conv.isLocked ? unlockToken : null);
+    try {
+      const res = await apiFetch<{ data: MsgRow[] }>(`/messages/conversations/${conv.id}`, {
+        headers: tok ? { 'x-chat-unlock-token': tok } : undefined,
+      });
+      setMessages(res.data);
+    } catch (err) {
+      if (err instanceof MobileApiError && err.code === 'CHAT_LOCKED') {
+        setNeedsPin(true);
+      } else {
+        Alert.alert('Unable to open chat', err instanceof Error ? err.message : 'Error');
+      }
+    }
+  };
+
+  const unlock = async () => {
+    if (!active || !pinPrompt.trim()) return;
+    try {
+      const res = await apiFetch<{ data: { unlockToken: string } }>(
+        `/messages/conversations/${active.id}/unlock`,
+        { method: 'POST', body: JSON.stringify({ pin: pinPrompt.trim() }) },
+      );
+      setUnlockToken(res.data.unlockToken);
+      setPinPrompt('');
+      setNeedsPin(false);
+      await openConv(active, res.data.unlockToken);
+    } catch (err) {
+      Alert.alert('Incorrect PIN', err instanceof Error ? err.message : 'Invalid lock PIN');
+    }
+  };
+
+  const sendMsg = async () => {
+    if (!active || !draft.trim()) return;
+    try {
+      const res = await apiFetch<{ data: MsgRow }>(`/messages/conversations/${active.id}`, {
+        method: 'POST',
+        headers: active.isLocked && unlockToken ? { 'x-chat-unlock-token': unlockToken } : undefined,
+        body: JSON.stringify({
+          body: draft.trim(),
+          clientMsgId: `m_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        }),
+      });
+      setMessages((prev) => [...prev, res.data]);
+      setDraft('');
+    } catch (err) {
+      Alert.alert('Send failed', err instanceof Error ? err.message : 'Could not send message');
+    }
+  };
+
+  return (
+    <SafeAreaView style={[styles.root, { backgroundColor: tokens.canvas }]}>
+      <View style={[styles.header, { backgroundColor: tokens.surface, borderBottomColor: tokens.divider }]}>
+        <Pressable
+          onPress={() => {
+            if (active) {
+              setActive(null);
+              setUnlockToken(null);
+              setNeedsPin(false);
+            } else {
+              router.back();
+            }
+          }}
+          style={styles.iconBtn}
+        >
+          <Ionicons name="arrow-back" size={22} color={tokens.textPrimary} />
+        </Pressable>
+        <Text style={[styles.title, { color: tokens.textPrimary }]}>
+          {active ? active.peer?.displayName ?? '1-to-1 Chat' : 'Messages (1-to-1)'}
+        </Text>
+        {active?.isLocked && <Ionicons name="lock-closed" size={18} color={tokens.primary} style={{ marginRight: 8 }} />}
+      </View>
+
+      {!active ? (
+        loading ? (
+          <ActivityIndicator color={tokens.primary} style={{ marginTop: 24 }} />
+        ) : (
+          <FlatList
+            data={convs}
+            keyExtractor={(item) => item.id}
+            contentContainerStyle={{ padding: 14, gap: 8 }}
+            ListEmptyComponent={<Text style={{ color: tokens.textSecondary }}>No conversations yet.</Text>}
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => void openConv(item)}
+                style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}
+              >
+                <View style={[styles.avatar, { backgroundColor: tokens.selectedSurface }]}>
+                  <Ionicons name={item.isLocked ? 'lock-closed' : 'person'} size={18} color={tokens.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 15 }}>
+                    {item.peer?.displayName ?? 'Zoomle Member'}
+                  </Text>
+                  <Text style={{ color: tokens.textSecondary, fontSize: 12 }}>
+                    @{item.peer?.handle ?? 'user'} · {item.isLocked ? 'Locked with PIN' : 'Tap to open'}
+                  </Text>
+                </View>
+              </Pressable>
+            )}
+          />
+        )
+      ) : needsPin ? (
+        <View style={[styles.lockCard, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}>
+          <Ionicons name="lock-closed" size={32} color={tokens.primary} />
+          <Text style={{ color: tokens.textPrimary, fontSize: 17, fontWeight: '700' }}>
+            Conversation Locked
+          </Text>
+          <Text style={{ color: tokens.textSecondary, fontSize: 13, textAlign: 'center' }}>
+            Server enforces PIN unlock before returning messages (HMAC-protected).
+          </Text>
+          <TextInput
+            value={pinPrompt}
+            onChangeText={setPinPrompt}
+            placeholder="Enter 4–8 digit PIN"
+            placeholderTextColor={tokens.textSecondary}
+            keyboardType="number-pad"
+            secureTextEntry
+            style={[styles.input, { width: '100%', backgroundColor: tokens.canvas, color: tokens.textPrimary, borderColor: tokens.divider }]}
+          />
+          <Pressable onPress={() => void unlock()} style={[styles.primaryBtn, { backgroundColor: tokens.primary }]}>
+            <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>Unlock Chat</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          <FlatList
+            data={messages}
+            keyExtractor={(m) => m.id}
+            contentContainerStyle={{ padding: 14, gap: 8 }}
+            renderItem={({ item }) => {
+              const mine = item.senderId === me?.id;
+              return (
+                <View
+                  style={[
+                    styles.bubble,
+                    {
+                      alignSelf: mine ? 'flex-end' : 'flex-start',
+                      backgroundColor: mine ? tokens.primary : tokens.surface,
+                      borderColor: tokens.divider,
+                      borderWidth: mine ? 0 : 1,
+                    },
+                  ]}
+                >
+                  <Text style={{ color: mine ? '#FFFFFF' : tokens.textPrimary, fontSize: 14 }}>{item.body}</Text>
+                </View>
+              );
+            }}
+          />
+          <View style={[styles.footer, { backgroundColor: tokens.surface, borderTopColor: tokens.divider }]}>
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              placeholder="Write a message…"
+              placeholderTextColor={tokens.textSecondary}
+              style={[styles.input, { flex: 1, backgroundColor: tokens.canvas, color: tokens.textPrimary, borderColor: tokens.divider }]}
+            />
+            <Pressable onPress={() => void sendMsg()} style={[styles.sendBtn, { backgroundColor: tokens.primary }]}>
+              <Ionicons name="send" size={18} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        </>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', padding: 10, borderBottomWidth: 1, gap: 8 },
+  iconBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  title: { flex: 1, fontSize: 17, fontWeight: '700' },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 10, borderWidth: 1 },
+  avatar: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  lockCard: { margin: 20, padding: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', gap: 12 },
+  input: { minHeight: 44, borderRadius: 10, borderWidth: 1, paddingHorizontal: 12, fontSize: 14 },
+  primaryBtn: { width: '100%', minHeight: 46, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  bubble: { maxWidth: '80%', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14 },
+  footer: { flexDirection: 'row', gap: 8, padding: 12, borderTopWidth: 1, alignItems: 'center' },
+  sendBtn: { width: 44, height: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+});

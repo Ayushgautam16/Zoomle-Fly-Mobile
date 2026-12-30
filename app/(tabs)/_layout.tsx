@@ -1,18 +1,35 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
-import { useColorScheme } from 'react-native';
-import { DARK_THEME, LIGHT_THEME } from '../../src/config/theme';
+import { View } from 'react-native';
+import { useThemeTokens } from '../../src/hooks/useThemeTokens';
 import { MOBILE_STRINGS } from '../../src/localization';
 import { usePreferencesStore } from '../../src/store/usePreferencesStore';
 
 export default function TabsLayout() {
-  const systemScheme = useColorScheme();
-  const { themeMode, locale } = usePreferencesStore();
-  const tokens =
-    themeMode === 'dark' || (themeMode === 'system' && systemScheme === 'dark')
-      ? DARK_THEME
-      : LIGHT_THEME;
+  const { tokens } = useThemeTokens();
+  const locale = usePreferencesStore((s) => s.locale);
   const t = MOBILE_STRINGS[locale];
+
+  const tabIcon = (
+    name: React.ComponentProps<typeof Ionicons>['name'],
+    focusedName: React.ComponentProps<typeof Ionicons>['name'],
+    focused: boolean,
+  ) => (
+    <View
+      style={{
+        paddingHorizontal: 14,
+        paddingVertical: 4,
+        borderRadius: 16,
+        backgroundColor: focused ? tokens.selectedSurface : 'transparent',
+      }}
+    >
+      <Ionicons
+        name={focused ? focusedName : name}
+        size={22}
+        color={focused ? tokens.primary : tokens.textSecondary}
+      />
+    </View>
+  );
 
   return (
     <Tabs
@@ -20,11 +37,13 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: tokens.primary,
         tabBarInactiveTintColor: tokens.textSecondary,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginBottom: 4 },
         tabBarStyle: {
           backgroundColor: tokens.surface,
           borderTopColor: tokens.divider,
           borderTopWidth: 1,
-          minHeight: 60,
+          minHeight: 64,
+          paddingTop: 6,
         },
       }}
     >
@@ -32,65 +51,35 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: t.tabs.home,
-          tabBarIcon: ({ focused }) => (
-            <Ionicons
-              name={focused ? 'home' : 'home-outline'}
-              size={22}
-              color={focused ? tokens.primary : tokens.textSecondary}
-            />
-          ),
+          tabBarIcon: ({ focused }) => tabIcon('home-outline', 'home', focused),
         }}
       />
       <Tabs.Screen
         name="reels"
         options={{
           title: t.tabs.reels,
-          tabBarIcon: ({ focused }) => (
-            <Ionicons
-              name={focused ? 'play-circle' : 'play-circle-outline'}
-              size={22}
-              color={focused ? tokens.primary : tokens.textSecondary}
-            />
-          ),
+          tabBarIcon: ({ focused }) => tabIcon('play-circle-outline', 'play-circle', focused),
         }}
       />
       <Tabs.Screen
         name="create"
         options={{
           title: t.tabs.create,
-          tabBarIcon: ({ focused }) => (
-            <Ionicons
-              name={focused ? 'add-circle' : 'add-circle-outline'}
-              size={22}
-              color={focused ? tokens.primary : tokens.textSecondary}
-            />
-          ),
+          tabBarIcon: ({ focused }) => tabIcon('add-circle-outline', 'add-circle', focused),
         }}
       />
       <Tabs.Screen
         name="communities"
         options={{
           title: t.tabs.communities,
-          tabBarIcon: ({ focused }) => (
-            <Ionicons
-              name={focused ? 'people' : 'people-outline'}
-              size={22}
-              color={focused ? tokens.primary : tokens.textSecondary}
-            />
-          ),
+          tabBarIcon: ({ focused }) => tabIcon('people-outline', 'people', focused),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: t.tabs.profile,
-          tabBarIcon: ({ focused }) => (
-            <Ionicons
-              name={focused ? 'person' : 'person-outline'}
-              size={22}
-              color={focused ? tokens.primary : tokens.textSecondary}
-            />
-          ),
+          tabBarIcon: ({ focused }) => tabIcon('person-outline', 'person', focused),
         }}
       />
     </Tabs>
