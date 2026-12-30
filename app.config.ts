@@ -6,7 +6,7 @@ const config: ExpoConfig = {
   version: '0.1.0',
   scheme: 'zoomlefly',
   orientation: 'portrait',
-  icon: './assets/zoomlefly-logo-mark.png',
+  icon: './assets/zoomlefly-logo-icon-1024.png',
   userInterfaceStyle: 'automatic',
   ios: {
     bundleIdentifier: 'com.zoomlefly.app',
