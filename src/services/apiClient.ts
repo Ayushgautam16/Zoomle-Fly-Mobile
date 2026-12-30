@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 import {
   clearAuthTokens,
   getAccessToken,
@@ -6,8 +7,42 @@ import {
   saveAuthTokens,
 } from '../security/secureStorage';
 
-const apiBaseUrl =
-  (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ?? 'http://localhost:4000/api/v1';
+function normalizeBaseUrl(raw: string): string {
+  return raw.replace(/\/+$/, '');
+}
+
+/**
+ * DEMO-02 / BUG-003 FIX:
+ * - If EXPO_PUBLIC_API_BASE_URL is explicitly configured (required for physical devices, UAT & prod), use it.
+ * - In local dev ONLY (__DEV__), Android emulator reaches host machine via 10.0.2.2:4000; iOS sim uses localhost:4000.
+ * - Release builds NEVER silently fall back to localhost or 10.0.2.2.
+ */
+export function getApiBaseUrl(): string {
+  const configured = (
+    (Constants.expoConfig?.extra?.apiBaseUrl as string | undefined) ||
+    process.env.EXPO_PUBLIC_API_BASE_URL ||
+    ''
+  ).trim();
+  if (configured) return normalizeBaseUrl(configured);
+  if (__DEV__) {
+    return Platform.OS === 'android'
+      ? 'http://10.0.2.2:4000/api/v1'
+      : 'http://localhost:4000/api/v1';
+  }
+  return '';
+}
+
+export function getApiOrigin(): string {
+  return getApiBaseUrl().replace(/\/api\/v1$/, '');
+}
+
+export function resolveMediaUrl(relativeOrAbsolute: string | null | undefined): string | null {
+  if (!relativeOrAbsolute) return null;
+  if (/^https?:\/\//i.test(relativeOrAbsolute)) return relativeOrAbsolute;
+  const origin = getApiOrigin();
+  if (!origin) return null;
+  return `${origin}${relativeOrAbsolute.startsWith('/') ? '' : '/'}${relativeOrAbsolute}`;
+}
 
 export class MobileApiError extends Error {
   constructor(
@@ -21,9 +56,10 @@ export class MobileApiError extends Error {
 
 async function tryRefresh(): Promise<string | null> {
   const refreshToken = await getRefreshToken();
-  if (!refreshToken) return null;
+  const baseUrl = getApiBaseUrl();
+  if (!refreshToken || !baseUrl) return null;
 
-  const res = await fetch(`${apiBaseUrl}/auth/refresh`, {
+  const res = await fetch(`${baseUrl}/auth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refreshToken }),
@@ -47,6 +83,10 @@ export async function apiFetch<T>(
   init: RequestInit = {},
   retryOn401 = true,
 ): Promise<T> {
+  const baseUrl = getApiBaseUrl();
+  if (!baseUrl) {
+    throw new MobileApiError(503, 'CONFIG_ERROR', 'API base URL is not configured for this build.');
+  }
   const token = await getAccessToken();
   const headers = new Headers(init.headers);
   if (!headers.has('Content-Type') && init.body) {
@@ -56,9 +96,14 @@ export async function apiFetch<T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const res = await fetch(`${apiBaseUrl}${path}`, { ...init, headers });
+  const res = await fetch(`${baseUrl}${path}`, { ...init, headers });
 
-  if (res.status === 401 && retryOn401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/refresh')) {
+  if (
+    res.status === 401 &&
+    retryOn401 &&
+    !path.startsWith('/auth/login') &&
+    !path.startsWith('/auth/refresh')
+  ) {
     const refreshed = await tryRefresh();
     if (refreshed) {
       return apiFetch<T>(path, init, false);
