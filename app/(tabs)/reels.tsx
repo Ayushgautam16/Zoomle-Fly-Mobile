@@ -1,14 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect } from '@react-navigation/native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
-  Dimensions,
   FlatList,
   Pressable,
+  Share,
   StyleSheet,
   Text,
   View,
@@ -29,18 +31,54 @@ interface ReelRow {
   mediaUrl: string | null;
 }
 
-const SCREEN_H = Dimensions.get('window').height - 72;
+function ActiveReelVideo({
+  uri,
+  muted,
+  paused,
+}: {
+  uri: string;
+  muted: boolean;
+  paused: boolean;
+}) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = true;
+    p.muted = muted;
+    if (!paused) p.play();
+  });
+
+  useEffect(() => {
+    player.muted = muted;
+    if (!paused) {
+      player.play();
+    } else {
+      player.pause();
+    }
+  }, [muted, paused, player]);
+
+  return (
+    <VideoView
+      player={player}
+      style={StyleSheet.absoluteFill}
+      contentFit="cover"
+      nativeControls={false}
+    />
+  );
+}
 
 function ReelItem({
   item,
+  height,
   isActive,
+  isFocused,
   muted,
   paused,
   onToggleMute,
   onTogglePause,
 }: {
   item: ReelRow;
+  height: number;
   isActive: boolean;
+  isFocused: boolean;
   muted: boolean;
   paused: boolean;
   onToggleMute: () => void;
@@ -49,34 +87,16 @@ function ReelItem({
   const resolved = resolveMediaUrl(item.mediaUrl);
   const isVideo = Boolean(resolved && !resolved.endsWith('.png'));
 
-  const player = useVideoPlayer(isVideo ? resolved : null, (p) => {
-    p.loop = true;
-    p.muted = muted;
-  });
-
-  useEffect(() => {
-    if (!isVideo) return;
-    player.muted = muted;
-    if (isActive && !paused) {
-      player.play();
-    } else {
-      player.pause();
-    }
-  }, [isActive, isVideo, muted, paused, player]);
-
   return (
-    <View style={[styles.page, { height: SCREEN_H }]}>
-      {isVideo ? (
-        <VideoView
-          player={player}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          nativeControls={false}
-        />
-      ) : resolved ? (
+    <View style={[styles.page, { height }]}>
+      {isVideo && resolved && isActive && isFocused ? (
+        <ActiveReelVideo uri={resolved} muted={muted} paused={paused} />
+      ) : resolved && !isVideo ? (
         <Image source={{ uri: resolved }} style={StyleSheet.absoluteFill} contentFit="cover" />
       ) : (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#172554' }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: '#0F172A', justifyContent: 'center', alignItems: 'center' }]}>
+          <Ionicons name="videocam-outline" size={44} color="rgba(255,255,255,0.4)" />
+        </View>
       )}
 
       {/* Top-right Pause & Mute controls matching Stitch M02 */}
@@ -89,20 +109,24 @@ function ReelItem({
         </Pressable>
       </View>
 
-      {/* Right vertical action stack */}
+      {/* Right vertical action stack — positioned above Floating Dalle FAB */}
       <View style={styles.rightStack}>
         <View style={styles.metric}>
           <Ionicons name="heart-outline" size={28} color="#FFFFFF" />
           <Text style={styles.metricLabel}>{item.likesCount}</Text>
         </View>
         <View style={styles.metric}>
-          <Ionicons name="chatbubble-outline" size={26} color="#FFFFFF" />
-          <Text style={styles.metricLabel}>18</Text>
+          <Ionicons name="eye-outline" size={26} color="#FFFFFF" />
+          <Text style={styles.metricLabel}>{item.viewsCount}</Text>
         </View>
-        <View style={styles.metric}>
-          <Ionicons name="repeat-outline" size={26} color="#FFFFFF" />
+        <Pressable
+          accessibilityLabel="Share reel"
+          onPress={() => void Share.share({ message: `${item.title} — Zoomle Fly Reels` })}
+          style={styles.metric}
+        >
+          <Ionicons name="share-social-outline" size={26} color="#FFFFFF" />
           <Text style={styles.metricLabel}>Share</Text>
-        </View>
+        </Pressable>
       </View>
 
       {/* Bottom-left metadata + Ad-free options pill */}
@@ -129,12 +153,23 @@ export default function ReelsTab() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [muted, setMuted] = useState(true);
   const [paused, setPaused] = useState(false);
+  const [isFocused, setIsFocused] = useState(true);
+  const [listHeight, setListHeight] = useState(640);
+
+  useFocusEffect(
+    useCallback(() => {
+      setIsFocused(true);
+      return () => setIsFocused(false);
+    }, []),
+  );
 
   const load = useCallback(async () => {
     try {
       const res = await apiFetch<{ data: ReelRow[] }>('/reels');
-      setReels(res.data);
-      if (res.data[0]) setActiveId(res.data[0].id);
+      // Show reels that have playable media first so demo opens directly on H.264 video
+      const sorted = [...res.data].sort((a, b) => Number(Boolean(b.mediaUrl)) - Number(Boolean(a.mediaUrl)));
+      setReels(sorted);
+      if (sorted[0]) setActiveId(sorted[0].id);
     } catch {
       setReels([]);
     } finally {
@@ -158,7 +193,15 @@ export default function ReelsTab() {
   ).current;
 
   return (
-    <SafeAreaView style={[styles.root, { backgroundColor: '#0F1419' }]} edges={['top']}>
+    <SafeAreaView
+      style={[styles.root, { backgroundColor: '#0F1419' }]}
+      edges={['top']}
+      onLayout={(e) => {
+        const h = Math.round(e.nativeEvent.layout.height);
+        if (h > 200) setListHeight(h);
+      }}
+    >
+      {isFocused && <StatusBar style="light" />}
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={tokens.primary} size="large" />
@@ -172,13 +215,18 @@ export default function ReelsTab() {
           data={reels}
           keyExtractor={(item) => item.id}
           pagingEnabled
+          initialNumToRender={1}
+          maxToRenderPerBatch={2}
+          windowSize={3}
           showsVerticalScrollIndicator={false}
           viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
           onViewableItemsChanged={onViewableItemsChanged}
           renderItem={({ item }) => (
             <ReelItem
               item={item}
+              height={listHeight}
               isActive={activeId === item.id}
+              isFocused={isFocused}
               muted={muted}
               paused={paused}
               onToggleMute={() => setMuted((v) => !v)}
@@ -204,15 +252,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rightStack: { position: 'absolute', right: 14, bottom: 96, gap: 18, alignItems: 'center' },
+  rightStack: { position: 'absolute', right: 16, bottom: 132, gap: 18, alignItems: 'center' },
   metric: { alignItems: 'center', gap: 4 },
   metricLabel: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
   bottomOverlay: {
     paddingHorizontal: 16,
-    paddingBottom: 28,
-    paddingRight: 76,
+    paddingBottom: 24,
+    paddingRight: 138,
     gap: 6,
-    backgroundColor: 'rgba(0,0,0,0.28)',
+    backgroundColor: 'rgba(0,0,0,0.38)',
     paddingTop: 12,
   },
   adFreePill: {

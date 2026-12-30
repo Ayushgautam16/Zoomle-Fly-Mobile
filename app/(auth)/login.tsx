@@ -85,6 +85,11 @@ export default function LoginScreen() {
           placeholder={t.auth.identifierPlaceholder}
           placeholderTextColor={tokens.textSecondary}
           autoCapitalize="none"
+          autoCorrect={false}
+          spellCheck={false}
+          keyboardType="email-address"
+          textContentType="username"
+          autoComplete="email"
           style={[styles.input, { backgroundColor: tokens.surface, color: tokens.textPrimary, borderColor: tokens.divider }]}
         />
         <TextInput
