@@ -12,7 +12,6 @@ import {
   StyleSheet,
   Text,
   View,
-  type ViewToken,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeTokens } from '../../src/hooks/useThemeTokens';
@@ -152,8 +151,8 @@ export default function ReelsTab() {
   }, [load]);
 
   const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
-      const first = viewableItems[0]?.item as ReelRow | undefined;
+    ({ viewableItems }: { viewableItems: Array<{ item: ReelRow }> }) => {
+      const first = viewableItems[0]?.item;
       if (first?.id) setActiveId(first.id);
     },
   ).current;
