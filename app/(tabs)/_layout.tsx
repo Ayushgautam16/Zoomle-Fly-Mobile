@@ -17,9 +17,11 @@ export default function TabsLayout() {
   ) => (
     <View
       style={{
-        paddingHorizontal: 14,
-        paddingVertical: 4,
-        borderRadius: 16,
+        width: 52,
+        height: 30,
+        borderRadius: 15,
+        alignItems: 'center',
+        justifyContent: 'center',
         backgroundColor: focused ? tokens.selectedSurface : 'transparent',
       }}
     >
@@ -37,13 +39,15 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: tokens.primary,
         tabBarInactiveTintColor: tokens.textSecondary,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600', marginBottom: 4 },
+        tabBarIconStyle: { width: 52, height: 30, marginBottom: 2 },
+        tabBarLabelStyle: { fontSize: 10, fontWeight: '600', marginBottom: 4 },
         tabBarStyle: {
           backgroundColor: tokens.surface,
           borderTopColor: tokens.divider,
           borderTopWidth: 1,
-          minHeight: 64,
+          minHeight: 68,
           paddingTop: 6,
+          paddingBottom: 6,
         },
       }}
     >
