@@ -125,7 +125,7 @@ export default function CoursesScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 15 }}>{item.title}</Text>
                 <Text style={{ color: tokens.textSecondary, fontSize: 12 }}>
-                  {item.category} · {item._count?.lessons ?? 0} lessons · {item.isPremium ? 'Premium' : 'Free'}
+                  {item.category} · {item._count?.lessons ?? 0} {(item._count?.lessons ?? 0) === 1 ? 'lesson' : 'lessons'} · {item.isPremium ? 'Premium' : 'Free'}
                 </Text>
               </View>
               <Pressable onPress={() => void enroll(item)} style={[styles.btn, { backgroundColor: tokens.primary }]}>
