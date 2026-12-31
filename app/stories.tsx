@@ -60,6 +60,9 @@ export default function StoriesScreen() {
   const [pickedMime, setPickedMime] = useState<'image/jpeg' | 'image/png'>('image/jpeg');
   const [publishing, setPublishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showViewers, setShowViewers] = useState(false);
+  const [viewers, setViewers] = useState<Array<{ viewerId: string; handle: string; displayName: string; avatarUrl: string | null; viewedAt: string }>>([]);
+  const [viewersLoading, setViewersLoading] = useState(false);
 
   const loadStories = useCallback(async () => {
     setLoading(true);
@@ -161,6 +164,21 @@ export default function StoriesScreen() {
       setError(err instanceof MobileApiError ? err.message : 'Unable to publish story.');
     } finally {
       setPublishing(false);
+    }
+  };
+
+  const openViewers = async () => {
+    if (!activeStory) return;
+    setPaused(true);
+    setShowViewers(true);
+    setViewersLoading(true);
+    try {
+      const r = await apiFetch<{ data: Array<{ viewerId: string; handle: string; displayName: string; avatarUrl: string | null; viewedAt: string }> }>(`/stories/${activeStory.id}/views`);
+      setViewers(r.data);
+    } catch {
+      setViewers([]);
+    } finally {
+      setViewersLoading(false);
     }
   };
 
@@ -333,9 +351,14 @@ export default function StoriesScreen() {
               <Ionicons name={paused ? 'play' : 'pause'} size={18} color="#FFFFFF" />
             </Pressable>
             {me?.id === activeStory.authorId && (
-              <Pressable accessibilityLabel="Delete story" onPress={deleteOwnStory} style={styles.viewerIconBtn}>
-                <Ionicons name="trash-outline" size={18} color="#EF4444" />
-              </Pressable>
+              <>
+                <Pressable accessibilityLabel="View story viewers" onPress={() => void openViewers()} style={styles.viewerIconBtn}>
+                  <Ionicons name="eye-outline" size={19} color="#FFFFFF" />
+                </Pressable>
+                <Pressable accessibilityLabel="Delete story" onPress={deleteOwnStory} style={styles.viewerIconBtn}>
+                  <Ionicons name="trash-outline" size={18} color="#EF4444" />
+                </Pressable>
+              </>
             )}
             <Pressable accessibilityLabel="Close" onPress={() => router.back()} style={styles.viewerIconBtn}>
               <Ionicons name="close" size={24} color="#FFFFFF" />
@@ -382,6 +405,39 @@ export default function StoriesScreen() {
           </View>
         </View>
       )}
+
+      {/* Owner-only Story Viewers Modal */}
+      {showViewers && (
+        <View style={styles.viewersOverlay}>
+          <View style={styles.viewersSheet}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 16 }}>Viewers ({viewers.length})</Text>
+              <Pressable onPress={() => { setShowViewers(false); setPaused(false); }} hitSlop={10}>
+                <Ionicons name="close" size={22} color="#FFFFFF" />
+              </Pressable>
+            </View>
+            {viewersLoading ? (
+              <ActivityIndicator color="#FFFFFF" style={{ marginVertical: 16 }} />
+            ) : viewers.length === 0 ? (
+              <Text style={{ color: '#A3A3A3', fontSize: 13 }}>No viewers recorded yet.</Text>
+            ) : (
+              <ScrollView style={{ maxHeight: 280 }}>
+                {viewers.map((v) => (
+                  <View key={v.viewerId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 0.5, borderBottomColor: '#262626' }}>
+                    <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#262626', alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>{v.displayName[0]?.toUpperCase()}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 13 }}>{v.displayName}</Text>
+                      <Text style={{ color: '#A3A3A3', fontSize: 11 }}>@{v.handle}</Text>
+                    </View>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -412,4 +468,6 @@ const styles = StyleSheet.create({
   tapOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, flexDirection: 'row' },
   viewerCaptionWrap: { position: 'absolute', left: 12, right: 12, bottom: 20, backgroundColor: 'rgba(0,0,0,0.6)', padding: 10, borderRadius: 10 },
   viewerCaption: { color: '#FFFFFF', fontSize: 14, lineHeight: 19, textAlign: 'center' },
+  viewersOverlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end' },
+  viewersSheet: { backgroundColor: '#141414', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, borderTopWidth: 1, borderTopColor: '#262626' },
 });
