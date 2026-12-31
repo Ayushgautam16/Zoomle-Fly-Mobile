@@ -53,6 +53,7 @@ export function FloatingDalleButton({ bottomOffset = 68 }: { bottomOffset?: numb
   const [quota, setQuota] = useState<{ usedToday: number; dailyLimit: number } | null>(null);
   const [aiMode, setAiMode] = useState<'live' | 'unconfigured' | null>(null);
   const [sending, setSending] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
   const pulse = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -127,12 +128,15 @@ export function FloatingDalleButton({ bottomOffset = 68 }: { bottomOffset?: numb
     if (!text || sending) return;
     setDraft('');
     setMessages((prev) => [...prev, { id: `u_${Date.now()}`, role: 'user', content: text }]);
+    const controller = new AbortController();
+    abortRef.current = controller;
     setSending(true);
     try {
       const res = await apiFetch<{
         data: { conversationId: string; message: ChatMsg; remainingToday: number };
       }>('/ai/dalle/ask', {
         method: 'POST',
+        signal: controller.signal,
         body: JSON.stringify({
           ...(conversationId ? { conversationId } : {}),
           prompt: text,
@@ -143,6 +147,13 @@ export function FloatingDalleButton({ bottomOffset = 68 }: { bottomOffset?: numb
       setMessages((prev) => [...prev, res.data.message]);
       setQuota((q) => (q ? { ...q, usedToday: Math.max(0, q.dailyLimit - res.data.remainingToday) } : q));
     } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        setMessages((prev) => [
+          ...prev,
+          { id: `c_${Date.now()}`, role: 'system', content: 'Request cancelled.' },
+        ]);
+        return;
+      }
       const msg =
         err instanceof MobileApiError && err.status === 503
           ? t.dalle.unconfiguredNotice
@@ -154,8 +165,13 @@ export function FloatingDalleButton({ bottomOffset = 68 }: { bottomOffset?: numb
         { id: `e_${Date.now()}`, role: 'system', content: msg, isError: true },
       ]);
     } finally {
+      abortRef.current = null;
       setSending(false);
     }
+  };
+
+  const cancelPrompt = () => {
+    abortRef.current?.abort();
   };
 
   if (!user) return null;
@@ -332,8 +348,14 @@ export function FloatingDalleButton({ bottomOffset = 68 }: { bottomOffset?: numb
                 )}
 
                 {sending && (
-                  <View style={[styles.assistantCard, { backgroundColor: tokens.elevated, borderColor: tokens.divider }]}>
-                    <ActivityIndicator color={tokens.textPrimary} />
+                  <View style={[styles.assistantCard, { backgroundColor: tokens.elevated, borderColor: tokens.divider, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <ActivityIndicator color={tokens.textPrimary} />
+                      <Text style={{ color: tokens.textSecondary, fontSize: 13 }}>Thinking…</Text>
+                    </View>
+                    <Pressable accessibilityLabel="Cancel request" onPress={cancelPrompt} style={{ paddingHorizontal: 10, paddingVertical: 4 }}>
+                      <Text style={{ color: tokens.danger, fontSize: 12, fontWeight: '700' }}>Stop</Text>
+                    </Pressable>
                   </View>
                 )}
               </ScrollView>
