@@ -74,7 +74,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false }} />
-      {!hideZoraFab && <FloatingDalleButton bottomOffset={64} />}
+      <FloatingDalleButton bottomOffset={64} hideFab={hideZoraFab} />
     </SafeAreaProvider>
   );
 }

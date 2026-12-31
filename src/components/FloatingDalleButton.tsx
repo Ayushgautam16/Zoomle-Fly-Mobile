@@ -19,6 +19,7 @@ import { MOBILE_STRINGS } from '../localization';
 import { apiFetch, MobileApiError } from '../services/apiClient';
 import { useAuthStore } from '../store/useAuthStore';
 import { usePreferencesStore } from '../store/usePreferencesStore';
+import { useZoraStore } from '../store/useZoraStore';
 
 interface ChatMsg {
   id: string;
@@ -38,13 +39,14 @@ interface ConvSummary {
  * Reuses existing `/ai/dalle/*` backend routes for API backward compatibility.
  * Displays honest provider-unconfigured notice when live API key is absent.
  */
-export function FloatingDalleButton({ bottomOffset = 68 }: { bottomOffset?: number }) {
+export function FloatingDalleButton({ bottomOffset = 68, hideFab = false }: { bottomOffset?: number; hideFab?: boolean }) {
   const user = useAuthStore((s) => s.user);
   const { tokens, isDark } = useThemeTokens();
   const locale = usePreferencesStore((s) => s.locale);
   const t = MOBILE_STRINGS[locale];
 
-  const [open, setOpen] = useState(false);
+  const open = useZoraStore((s) => s.open);
+  const setOpen = useZoraStore((s) => s.setOpen);
   const [showHistory, setShowHistory] = useState(false);
   const [draft, setDraft] = useState('');
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -174,10 +176,15 @@ export function FloatingDalleButton({ bottomOffset = 68 }: { bottomOffset?: numb
     abortRef.current?.abort();
   };
 
+  useEffect(() => {
+    if (open) void loadMeta();
+  }, [open]);
+
   if (!user) return null;
 
   return (
     <>
+      {!hideFab && (
       <Animated.View
         pointerEvents="box-none"
         style={[
@@ -203,6 +210,7 @@ export function FloatingDalleButton({ bottomOffset = 68 }: { bottomOffset?: numb
           </Text>
         </Pressable>
       </Animated.View>
+      )}
 
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
         <SafeAreaView style={[styles.modalRoot, { backgroundColor: tokens.canvas }]}>

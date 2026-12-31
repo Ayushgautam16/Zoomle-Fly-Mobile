@@ -19,8 +19,20 @@ interface CommunityRow {
   id: string;
   name: string;
   description?: string | null;
+  rules?: string | null;
   visibility: string;
   membersCount: number;
+}
+interface CommunityMemberRow {
+  userId: string;
+  role: string;
+  status: string;
+  handle: string;
+  displayName: string;
+}
+interface CommunityDetail extends CommunityRow {
+  myMembership?: { role: string; status: string } | null;
+  members?: CommunityMemberRow[];
 }
 
 interface CommunityPost {
@@ -34,9 +46,11 @@ export default function CommunitiesTab() {
   const [items, setItems] = useState<CommunityRow[]>([]);
   const [joinedIds, setJoinedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
-  const [active, setActive] = useState<CommunityRow | null>(null);
+  const [active, setActive] = useState<CommunityDetail | null>(null);
   const [posts, setPosts] = useState<CommunityPost[]>([]);
   const [postDraft, setPostDraft] = useState('');
+  const [showManage, setShowManage] = useState(false);
+  const [editRules, setEditRules] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState('');
   const [newDesc, setNewDesc] = useState('');
@@ -88,11 +102,46 @@ export default function CommunitiesTab() {
   const openCommunity = async (c: CommunityRow) => {
     setActive(c);
     setPosts([]);
+    setShowManage(false);
     try {
-      const res = await apiFetch<{ data: CommunityPost[] }>(`/communities/${c.id}/posts`);
-      setPosts(res.data);
+      const [detRes, postRes] = await Promise.all([
+        apiFetch<{ data: CommunityDetail }>(`/communities/${c.id}`),
+        apiFetch<{ data: CommunityPost[] }>(`/communities/${c.id}/posts`).catch(() => ({ data: [] as CommunityPost[] })),
+      ]);
+      setActive(detRes.data);
+      setEditRules(detRes.data.rules ?? '');
+      setPosts(postRes.data);
     } catch {
       setPosts([]);
+    }
+  };
+
+  const saveRules = async () => {
+    if (!active) return;
+    try {
+      const res = await apiFetch<{ data: CommunityRow }>(`/communities/${active.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ rules: editRules.trim() || null }),
+      });
+      setActive((prev) => (prev ? { ...prev, rules: res.data.rules } : prev));
+      Alert.alert('Saved', 'Community rules updated.');
+    } catch (err) {
+      Alert.alert('Update failed', err instanceof Error ? err.message : 'Owner access required');
+    }
+  };
+
+  const moderateMember = async (member: CommunityMemberRow, action: 'approve' | 'remove' | 'promote_moderator' | 'demote_member') => {
+    if (!active) return;
+    try {
+      await apiFetch(`/communities/${active.id}/members/${member.userId}/moderate`, {
+        method: 'POST',
+        body: JSON.stringify({ action }),
+      });
+      const det = await apiFetch<{ data: CommunityDetail }>(`/communities/${active.id}`);
+      setActive(det.data);
+      Alert.alert('Updated', `Member ${action.replace('_', ' ')} completed.`);
+    } catch (err) {
+      Alert.alert('Action failed', err instanceof Error ? err.message : 'Unable to moderate member');
     }
   };
 
@@ -192,34 +241,102 @@ export default function CommunitiesTab() {
       <Modal visible={Boolean(active)} animationType="slide" onRequestClose={() => setActive(null)}>
         <SafeAreaView style={[styles.root, { backgroundColor: tokens.canvas }]}>
           <View style={[styles.header, { backgroundColor: tokens.surface, borderBottomColor: tokens.divider }]}>
-            <Text style={[styles.heading, { color: tokens.textPrimary, flex: 1 }]}>{active?.name}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.heading, { color: tokens.textPrimary }]}>{active?.name}</Text>
+              {active?.rules ? (
+                <Text numberOfLines={1} style={{ color: tokens.textSecondary, fontSize: 11 }}>{active.rules}</Text>
+              ) : null}
+            </View>
+            {active?.myMembership && ['owner', 'moderator'].includes(active.myMembership.role) && (
+              <Pressable onPress={() => setShowManage((v) => !v)} style={[styles.btn, { borderColor: tokens.divider, borderWidth: 0.75, marginRight: 6 }]}>
+                <Text style={{ color: tokens.textPrimary, fontSize: 12, fontWeight: '700' }}>{showManage ? 'Posts' : 'Manage'}</Text>
+              </Pressable>
+            )}
             <Pressable onPress={() => setActive(null)} style={{ padding: 8 }}>
               <Ionicons name="close" size={24} color={tokens.textPrimary} />
             </Pressable>
           </View>
-          <FlatList
-            data={posts}
-            keyExtractor={(p) => p.id}
-            contentContainerStyle={{ padding: 14, gap: 10 }}
-            ListEmptyComponent={<Text style={{ color: tokens.textSecondary }}>No posts yet (or membership required).</Text>}
-            renderItem={({ item }) => (
-              <View style={[styles.postCard, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}>
-                <Text style={{ color: tokens.textPrimary, fontSize: 14 }}>{item.body}</Text>
-              </View>
-            )}
-          />
-          <View style={[styles.inputRow, { backgroundColor: tokens.surface, borderTopColor: tokens.divider }]}>
-            <TextInput
-              value={postDraft}
-              onChangeText={setPostDraft}
-              placeholder="Write a community post…"
-              placeholderTextColor={tokens.textSecondary}
-              style={[styles.input, { flex: 1, backgroundColor: tokens.canvas, color: tokens.textPrimary, borderColor: tokens.divider }]}
+          {showManage && active ? (
+            <FlatList
+              data={active.members ?? []}
+              keyExtractor={(m) => m.userId}
+              contentContainerStyle={{ padding: 14, gap: 10 }}
+              ListHeaderComponent={
+                active.myMembership?.role === 'owner' ? (
+                  <View style={[styles.postCard, { backgroundColor: tokens.surface, borderColor: tokens.divider, gap: 8, marginBottom: 6 }]}>
+                    <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 14 }}>Community Rules (Owner)</Text>
+                    <TextInput
+                      value={editRules}
+                      onChangeText={setEditRules}
+                      placeholder="Set community guidelines…"
+                      placeholderTextColor={tokens.textSecondary}
+                      multiline
+                      style={[styles.input, { minHeight: 68, backgroundColor: tokens.canvas, color: tokens.textPrimary, borderColor: tokens.divider, paddingTop: 8 }]}
+                    />
+                    <Pressable onPress={() => void saveRules()} style={[styles.btn, { backgroundColor: tokens.primary }]}>
+                      <Text style={{ color: tokens.onPrimary, fontWeight: '700', fontSize: 12 }}>Save Rules</Text>
+                    </Pressable>
+                  </View>
+                ) : null
+              }
+              renderItem={({ item }) => (
+                <View style={[styles.postCard, { backgroundColor: tokens.surface, borderColor: tokens.divider, gap: 6 }]}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 14 }}>{item.displayName} (@{item.handle})</Text>
+                    <Text style={{ color: tokens.textSecondary, fontSize: 11, fontWeight: '700' }}>{item.role.toUpperCase()} · {item.status.toUpperCase()}</Text>
+                  </View>
+                  {item.role !== 'owner' && (
+                    <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+                      {item.status === 'pending' && (
+                        <Pressable onPress={() => void moderateMember(item, 'approve')} style={[styles.btn, { backgroundColor: tokens.primary }]}>
+                          <Text style={{ color: tokens.onPrimary, fontSize: 11, fontWeight: '700' }}>Approve</Text>
+                        </Pressable>
+                      )}
+                      {active.myMembership?.role === 'owner' && item.role === 'member' && item.status === 'active' && (
+                        <Pressable onPress={() => void moderateMember(item, 'promote_moderator')} style={[styles.btn, { borderColor: tokens.divider, borderWidth: 0.75 }]}>
+                          <Text style={{ color: tokens.textPrimary, fontSize: 11, fontWeight: '600' }}>Make Mod</Text>
+                        </Pressable>
+                      )}
+                      {active.myMembership?.role === 'owner' && item.role === 'moderator' && (
+                        <Pressable onPress={() => void moderateMember(item, 'demote_member')} style={[styles.btn, { borderColor: tokens.divider, borderWidth: 0.75 }]}>
+                          <Text style={{ color: tokens.textPrimary, fontSize: 11, fontWeight: '600' }}>Demote</Text>
+                        </Pressable>
+                      )}
+                      <Pressable onPress={() => Alert.alert('Remove member?', `Remove @${item.handle}?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => void moderateMember(item, 'remove') }])} style={[styles.btn, { borderColor: tokens.danger, borderWidth: 0.75 }]}>
+                        <Text style={{ color: tokens.danger, fontSize: 11, fontWeight: '700' }}>Remove</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                </View>
+              )}
             />
-            <Pressable onPress={() => void submitPost()} style={[styles.btn, { backgroundColor: tokens.primary }]}>
-              <Text style={{ color: tokens.onPrimary, fontWeight: '700' }}>Post</Text>
-            </Pressable>
-          </View>
+          ) : (
+            <>
+              <FlatList
+                data={posts}
+                keyExtractor={(p) => p.id}
+                contentContainerStyle={{ padding: 14, gap: 10 }}
+                ListEmptyComponent={<Text style={{ color: tokens.textSecondary }}>No posts yet (or membership required).</Text>}
+                renderItem={({ item }) => (
+                  <View style={[styles.postCard, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}>
+                    <Text style={{ color: tokens.textPrimary, fontSize: 14 }}>{item.body}</Text>
+                  </View>
+                )}
+              />
+              <View style={[styles.inputRow, { backgroundColor: tokens.surface, borderTopColor: tokens.divider }]}>
+                <TextInput
+                  value={postDraft}
+                  onChangeText={setPostDraft}
+                  placeholder="Write a community post…"
+                  placeholderTextColor={tokens.textSecondary}
+                  style={[styles.input, { flex: 1, backgroundColor: tokens.canvas, color: tokens.textPrimary, borderColor: tokens.divider }]}
+                />
+                <Pressable onPress={() => void submitPost()} style={[styles.btn, { backgroundColor: tokens.primary }]}>
+                  <Text style={{ color: tokens.onPrimary, fontWeight: '700' }}>Post</Text>
+                </Pressable>
+              </View>
+            </>
+          )}
         </SafeAreaView>
       </Modal>
 

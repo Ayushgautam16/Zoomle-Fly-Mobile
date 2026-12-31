@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeTokens } from '../src/hooks/useThemeTokens';
 import { apiFetch, MobileApiError, resolveMediaUrl } from '../src/services/apiClient';
 import { useAuthStore } from '../src/store/useAuthStore';
+import { useZoraStore } from '../src/store/useZoraStore';
 
 interface ConvRow {
   id: string;
@@ -69,6 +70,7 @@ export default function MessagesScreen() {
         headers: tok ? { 'x-chat-unlock-token': tok } : undefined,
       });
       setMessages(res.data);
+      void apiFetch(`/messages/conversations/${conv.id}/read`, { method: 'POST' }).catch(() => undefined);
     } catch (err) {
       if (err instanceof MobileApiError && err.code === 'CHAT_LOCKED') {
         setNeedsPin(true);
@@ -112,6 +114,25 @@ export default function MessagesScreen() {
     }
   };
 
+  const confirmDeleteMessage = (msg: MsgRow) => {
+    if (!active || msg.senderId !== me?.id) return;
+    Alert.alert('Delete message?', 'Remove this message for both participants?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          void apiFetch(`/messages/${msg.id}`, {
+            method: 'DELETE',
+            headers: active.isLocked && unlockToken ? { 'x-chat-unlock-token': unlockToken } : undefined,
+          })
+            .then(() => setMessages((prev) => prev.filter((m) => m.id !== msg.id)))
+            .catch((err) => Alert.alert('Delete failed', err instanceof Error ? err.message : 'Error'));
+        },
+      },
+    ]);
+  };
+
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: tokens.canvas }]}>
       <View style={[styles.header, { backgroundColor: tokens.surface, borderBottomColor: tokens.divider }]}>
@@ -132,7 +153,10 @@ export default function MessagesScreen() {
         <Text style={[styles.title, { color: tokens.textPrimary }]}>
           {active ? active.peer?.displayName ?? '1-to-1 Chat' : 'Messages (1-to-1)'}
         </Text>
-        {active?.isLocked && <Ionicons name="lock-closed" size={18} color={tokens.primary} style={{ marginRight: 8 }} />}
+        {active?.isLocked && <Ionicons name="lock-closed" size={18} color={tokens.primary} style={{ marginRight: 6 }} />}
+        <Pressable accessibilityLabel="Open Zora AI" onPress={() => useZoraStore.getState().setOpen(true)} style={styles.iconBtn}>
+          <Ionicons name="sparkles-outline" size={20} color={tokens.textPrimary} />
+        </Pressable>
       </View>
 
       {!active ? (
@@ -201,7 +225,8 @@ export default function MessagesScreen() {
             renderItem={({ item }) => {
               const mine = item.senderId === me?.id;
               return (
-                <View
+                <Pressable
+                  onLongPress={() => confirmDeleteMessage(item)}
                   style={[
                     styles.bubble,
                     {
@@ -213,7 +238,7 @@ export default function MessagesScreen() {
                   ]}
                 >
                   <Text style={{ color: mine ? tokens.onPrimary : tokens.textPrimary, fontSize: 14 }}>{item.body}</Text>
-                </View>
+                </Pressable>
               );
             }}
           />

@@ -17,6 +17,7 @@ import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeTokens } from '../../src/hooks/useThemeTokens';
 import { apiFetch, resolveMediaUrl } from '../../src/services/apiClient';
+import { useZoraStore } from '../../src/store/useZoraStore';
 
 interface PostDetail {
   id: string;
@@ -125,9 +126,14 @@ export default function PostDetailScreen() {
           <Ionicons name="arrow-back" size={24} color={tokens.textPrimary} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: tokens.textPrimary }]}>Post</Text>
-        <Pressable onPress={() => void reportPost()} hitSlop={10}>
-          <Ionicons name="flag-outline" size={20} color={tokens.textSecondary} />
-        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <Pressable accessibilityLabel="Open Zora AI" onPress={() => useZoraStore.getState().setOpen(true)} hitSlop={10}>
+            <Ionicons name="sparkles-outline" size={20} color={tokens.textPrimary} />
+          </Pressable>
+          <Pressable accessibilityLabel="Report post" onPress={() => void reportPost()} hitSlop={10}>
+            <Ionicons name="flag-outline" size={20} color={tokens.textSecondary} />
+          </Pressable>
+        </View>
       </View>
 
       {loading ? (

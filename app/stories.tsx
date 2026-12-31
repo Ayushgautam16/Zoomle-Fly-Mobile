@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeTokens } from '../src/hooks/useThemeTokens';
 import { apiFetch, MobileApiError, resolveMediaUrl } from '../src/services/apiClient';
 import { useAuthStore } from '../src/store/useAuthStore';
+import { useZoraStore } from '../src/store/useZoraStore';
 
 interface StoryRow {
   id: string;
@@ -343,6 +344,9 @@ export default function StoriesScreen() {
                   {expiresLabel(activeStory.expiresAt)} · {activeStory.viewsCount} views
                 </Text>
               </View>
+            </Pressable>
+            <Pressable accessibilityLabel="Open Zora AI" onPress={() => { setPaused(true); useZoraStore.getState().setOpen(true); }} style={styles.viewerIconBtn}>
+              <Ionicons name="sparkles-outline" size={18} color="#FFFFFF" />
             </Pressable>
             <Pressable accessibilityLabel="Create story" onPress={() => setMode('create')} style={styles.viewerIconBtn}>
               <Ionicons name="add" size={24} color="#FFFFFF" />
