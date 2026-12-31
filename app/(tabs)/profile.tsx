@@ -242,14 +242,14 @@ export default function ProfileTab() {
                   <Text style={[styles.counterNum, { color: tokens.textPrimary }]}>{me.profile?.postsCount ?? 0}</Text>
                   <Text style={[styles.counterLbl, { color: tokens.textSecondary }]}>posts</Text>
                 </View>
-                <View style={styles.counterCol}>
+                <Pressable onPress={() => router.push('/followers')} style={styles.counterCol}>
                   <Text style={[styles.counterNum, { color: tokens.textPrimary }]}>{me.profile?.followersCount ?? 0}</Text>
                   <Text style={[styles.counterLbl, { color: tokens.textSecondary }]}>followers</Text>
-                </View>
-                <View style={styles.counterCol}>
+                </Pressable>
+                <Pressable onPress={() => router.push('/followers')} style={styles.counterCol}>
                   <Text style={[styles.counterNum, { color: tokens.textPrimary }]}>{me.profile?.followingCount ?? 0}</Text>
                   <Text style={[styles.counterLbl, { color: tokens.textSecondary }]}>following</Text>
-                </View>
+                </Pressable>
               </View>
             </View>
 
@@ -309,7 +309,11 @@ export default function ProfileTab() {
               {tiles.map((post) => {
                 const img = post.media?.[0] ? resolveMediaUrl(post.media[0].url) : null;
                 return (
-                  <View key={post.id} style={[styles.tile, { backgroundColor: tokens.elevated }]}>
+                  <Pressable
+                    key={post.id}
+                    onPress={() => router.push(`/post/${post.id}`)}
+                    style={[styles.tile, { backgroundColor: tokens.elevated }]}
+                  >
                     {img ? (
                       <Image source={{ uri: img }} style={StyleSheet.absoluteFill} contentFit="cover" />
                     ) : (
@@ -319,7 +323,7 @@ export default function ProfileTab() {
                         </Text>
                       </View>
                     )}
-                  </View>
+                  </Pressable>
                 );
               })}
             </View>
@@ -416,6 +420,18 @@ export default function ProfileTab() {
                 ))}
               </View>
             )}
+
+            <Pressable
+              onPress={() => {
+                setShowSettings(false);
+                router.push('/settings');
+              }}
+              style={[styles.actionBtn, { borderColor: tokens.divider, backgroundColor: tokens.elevated, height: 46 }]}
+            >
+              <Text style={{ color: tokens.textPrimary, fontWeight: '600', fontSize: 14 }}>
+                Privacy, Safety &amp; Account Deletion
+              </Text>
+            </Pressable>
 
             <Pressable onPress={() => void logout()} style={[styles.actionBtn, { borderColor: tokens.danger, height: 46 }]}>
               <Text style={{ color: tokens.danger, fontWeight: '700' }}>{t.auth.signOut}</Text>

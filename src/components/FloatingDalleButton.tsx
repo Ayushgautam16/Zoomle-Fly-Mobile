@@ -109,6 +109,19 @@ export function FloatingDalleButton({ bottomOffset = 68 }: { bottomOffset?: numb
     }
   };
 
+  const deleteConversation = async (id: string) => {
+    try {
+      await apiFetch(`/ai/dalle/conversations/${id}`, { method: 'DELETE' });
+      setHistory((prev) => prev.filter((c) => c.id !== id));
+      if (conversationId === id) {
+        setConversationId(null);
+        setMessages([]);
+      }
+    } catch {
+      // Keep UI responsive cleanly
+    }
+  };
+
   const sendPrompt = async (promptText?: string) => {
     const text = (promptText ?? draft).trim();
     if (!text || sending) return;
@@ -235,16 +248,27 @@ export function FloatingDalleButton({ bottomOffset = 68 }: { bottomOffset?: numb
                   </Text>
                 ) : (
                   history.map((c) => (
-                    <Pressable
+                    <View
                       key={c.id}
-                      onPress={() => void loadConversation(c.id)}
-                      style={[styles.historyRow, { backgroundColor: tokens.elevated, borderColor: tokens.divider }]}
+                      style={[
+                        styles.historyRow,
+                        { backgroundColor: tokens.elevated, borderColor: tokens.divider, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+                      ]}
                     >
-                      <Text style={{ color: tokens.textPrimary, fontWeight: '600', fontSize: 14 }}>{c.title}</Text>
-                      <Text style={{ color: tokens.textSecondary, fontSize: 11 }}>
-                        {new Date(c.createdAt).toLocaleDateString()}
-                      </Text>
-                    </Pressable>
+                      <Pressable onPress={() => void loadConversation(c.id)} style={{ flex: 1 }}>
+                        <Text style={{ color: tokens.textPrimary, fontWeight: '600', fontSize: 14 }}>{c.title}</Text>
+                        <Text style={{ color: tokens.textSecondary, fontSize: 11 }}>
+                          {new Date(c.createdAt).toLocaleDateString()}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityLabel={`Delete ${c.title}`}
+                        onPress={() => void deleteConversation(c.id)}
+                        hitSlop={10}
+                      >
+                        <Ionicons name="trash-outline" size={18} color={tokens.textSecondary} />
+                      </Pressable>
+                    </View>
                   ))
                 )}
               </ScrollView>
