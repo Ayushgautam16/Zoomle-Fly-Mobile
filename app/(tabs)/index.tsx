@@ -85,7 +85,6 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
 
-  const [activeStory, setActiveStory] = useState<StoryRow | null>(null);
   const [commentPost, setCommentPost] = useState<FeedPost | null>(null);
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [commentDraft, setCommentDraft] = useState('');
@@ -217,8 +216,7 @@ export default function HomeScreen() {
   };
 
   const openStory = (s: StoryRow) => {
-    setActiveStory(s);
-    void apiFetch(`/stories/${s.id}/view`, { method: 'POST' }).catch(() => undefined);
+    router.push(`/stories?storyId=${s.id}`);
   };
 
   const myAvatar = user?.avatarUrl ? resolveMediaUrl(user.avatarUrl) : null;
@@ -305,7 +303,7 @@ export default function HomeScreen() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.storiesRow}
               >
-                <Pressable onPress={() => router.push('/(tabs)/create')} style={styles.storyItem}>
+                <Pressable onPress={() => router.push('/stories?mode=create')} style={styles.storyItem}>
                   <View style={[styles.storyRing, { borderColor: tokens.divider }]}>
                     {myAvatar ? (
                       <Image source={{ uri: myAvatar }} style={styles.storyAvatar} contentFit="cover" />
@@ -384,30 +382,39 @@ export default function HomeScreen() {
               <View style={[styles.postCard, { borderBottomColor: tokens.divider }]}>
                 {/* Tight Instagram Post Header */}
                 <View style={styles.postHeader}>
-                  <View style={[styles.avatarSmRing, { borderColor: tokens.divider }]}>
-                    {authorPic ? (
-                      <Image source={{ uri: authorPic }} style={styles.avatarSm} contentFit="cover" />
-                    ) : (
-                      <View style={[styles.avatarSm, { backgroundColor: tokens.elevated, alignItems: 'center', justifyContent: 'center' }]}>
-                        <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 12 }}>
-                          {(item.authorDisplayName || item.authorHandle)[0]?.toUpperCase()}
+                  <Pressable
+                    onPress={() => router.push(`/u/${item.authorHandle}`)}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}
+                  >
+                    <View style={[styles.avatarSmRing, { borderColor: tokens.divider }]}>
+                      {authorPic ? (
+                        <Image source={{ uri: authorPic }} style={styles.avatarSm} contentFit="cover" />
+                      ) : (
+                        <View style={[styles.avatarSm, { backgroundColor: tokens.elevated, alignItems: 'center', justifyContent: 'center' }]}>
+                          <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 12 }}>
+                            {(item.authorDisplayName || item.authorHandle)[0]?.toUpperCase()}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 13 }}>
+                          {item.authorHandle}
+                        </Text>
+                        <Ionicons name="checkmark-circle" size={13} color={tokens.textPrimary} />
+                        <Text style={{ color: tokens.textSecondary, fontSize: 12 }}>
+                          · {relativeTime(item.createdAt)}
                         </Text>
                       </View>
-                    )}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 13 }}>
-                        {item.authorHandle}
-                      </Text>
-                      <Ionicons name="checkmark-circle" size={13} color={tokens.textPrimary} />
-                      <Text style={{ color: tokens.textSecondary, fontSize: 12 }}>
-                        · {relativeTime(item.createdAt)}
-                      </Text>
+                      <Text style={{ color: tokens.textSecondary, fontSize: 11 }}>{item.authorDisplayName}</Text>
                     </View>
-                    <Text style={{ color: tokens.textSecondary, fontSize: 11 }}>{item.authorDisplayName}</Text>
-                  </View>
-                  <Pressable accessibilityLabel="More options" style={{ padding: 6 }}>
+                  </Pressable>
+                  <Pressable
+                    accessibilityLabel="Open post details"
+                    onPress={() => router.push(`/post/${item.id}`)}
+                    style={{ padding: 6 }}
+                  >
                     <Ionicons name="ellipsis-horizontal" size={18} color={tokens.textPrimary} />
                   </Pressable>
                 </View>
@@ -468,10 +475,12 @@ export default function HomeScreen() {
                 </Text>
 
                 {/* Inline username + caption (Instagram style, tight leading!) */}
-                <Text style={[styles.postBody, { color: tokens.textPrimary }]} numberOfLines={3}>
-                  <Text style={{ fontWeight: '700' }}>{item.authorHandle} </Text>
-                  {item.body}
-                </Text>
+                <Pressable onPress={() => router.push(`/post/${item.id}`)}>
+                  <Text style={[styles.postBody, { color: tokens.textPrimary }]} numberOfLines={3}>
+                    <Text style={{ fontWeight: '700' }}>{item.authorHandle} </Text>
+                    {item.body}
+                  </Text>
+                </Pressable>
 
                 {item.commentsCount > 0 && (
                   <Pressable onPress={() => void openComments(item)} style={{ paddingHorizontal: 12, paddingTop: 2 }}>
@@ -485,29 +494,6 @@ export default function HomeScreen() {
           }}
         />
       )}
-
-      {/* Story Viewer Modal */}
-      <Modal visible={Boolean(activeStory)} transparent animationType="fade" onRequestClose={() => setActiveStory(null)}>
-        <SafeAreaView style={styles.storyModal}>
-          <Pressable style={styles.storyClose} onPress={() => setActiveStory(null)}>
-            <Ionicons name="close" size={28} color="#FFFFFF" />
-          </Pressable>
-          {activeStory && (
-            <View style={styles.storyModalBody}>
-              {resolveMediaUrl(activeStory.mediaUrl) && (
-                <Image
-                  source={{ uri: resolveMediaUrl(activeStory.mediaUrl)! }}
-                  style={styles.storyModalImg}
-                  contentFit="cover"
-                />
-              )}
-              <Text style={styles.storyModalAuthor}>{activeStory.authorDisplayName ?? activeStory.authorHandle}</Text>
-              <Text style={styles.storyModalCaption}>{activeStory.caption ?? ''}</Text>
-              <Text style={styles.storyModalViews}>{activeStory.viewsCount} views</Text>
-            </View>
-          )}
-        </SafeAreaView>
-      </Modal>
 
       {/* Comments Drawer Modal */}
       <Modal visible={Boolean(commentPost)} animationType="slide" onRequestClose={() => setCommentPost(null)}>
@@ -585,13 +571,6 @@ const styles = StyleSheet.create({
   actionBtn: { minWidth: 28, minHeight: 30, alignItems: 'center', justifyContent: 'center' },
   likesText: { fontSize: 13, fontWeight: '700', paddingHorizontal: 12, paddingTop: 2 },
   postBody: { fontSize: 13, lineHeight: 18, paddingHorizontal: 12, paddingTop: 2 },
-  storyModal: { flex: 1, backgroundColor: '#000000', justifyContent: 'center', alignItems: 'center' },
-  storyClose: { position: 'absolute', top: 44, right: 14, zIndex: 10, padding: 8 },
-  storyModalBody: { width: '100%', alignItems: 'center', padding: 12, gap: 10 },
-  storyModalImg: { width: '100%', height: 500, borderRadius: 12 },
-  storyModalAuthor: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
-  storyModalCaption: { color: '#E5E5E5', fontSize: 14, textAlign: 'center' },
-  storyModalViews: { color: '#A3A3A3', fontSize: 12 },
   commentCard: { paddingVertical: 8, borderBottomWidth: 0.75 },
   commentInputRow: { flexDirection: 'row', gap: 8, padding: 10, borderTopWidth: 0.75, alignItems: 'center' },
   commentInput: { flex: 1, minHeight: 40, borderRadius: 20, borderWidth: 0.75, paddingHorizontal: 14 },

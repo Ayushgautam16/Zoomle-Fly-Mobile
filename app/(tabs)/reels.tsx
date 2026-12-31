@@ -99,10 +99,17 @@ function ReelItem({
         </View>
       )}
 
-      {/* Top overlay: Reels title + Mute icon */}
+      {/* Top overlay: Reels title + Upload + Mute icon */}
       <View style={styles.topBar}>
         <Text style={styles.reelsHeading}>Reels</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable
+            accessibilityLabel="Create reel"
+            onPress={() => router.push('/(tabs)/create?mode=reel')}
+            style={styles.circleBtn}
+          >
+            <Ionicons name="add" size={20} color="#FFFFFF" />
+          </Pressable>
           <Pressable accessibilityLabel="Pause or play" onPress={onTogglePause} style={styles.circleBtn}>
             <Ionicons name={paused ? 'play' : 'pause'} size={18} color="#FFFFFF" />
           </Pressable>

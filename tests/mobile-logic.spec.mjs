@@ -50,6 +50,8 @@ test('All required core Mobile route screens exist', () => {
     'app/u/[handle].tsx',
     'app/followers.tsx',
     'app/settings.tsx',
+    'app/stories.tsx',
+    'app/channels/[id].tsx',
     'app/messages.tsx',
     'app/courses.tsx',
     'app/events.tsx',
@@ -61,4 +63,23 @@ test('All required core Mobile route screens exist', () => {
   ]) {
     assert.ok(fs.existsSync(new URL(`../${r}`, import.meta.url)), `Missing route ${r}`);
   }
+});
+
+test('Story viewer, Reel upload retry flow, and Channel detail playback are wired to real APIs', () => {
+  const stories = read('app/stories.tsx');
+  assert.ok(stories.includes("'/stories'") && stories.includes('/view'));
+  assert.ok(stories.includes("method: 'DELETE'"));
+
+  const create = read('app/(tabs)/create.tsx');
+  assert.ok(create.includes("mode === 'reel'"));
+  assert.ok(create.includes("contentType: 'video/mp4'"));
+  assert.ok(create.includes('Retry'));
+
+  const channel = read('app/channels/[id].tsx');
+  assert.ok(channel.includes('/channels/${id}'));
+  assert.ok(channel.includes('VideoView'));
+
+  const videos = read('app/videos.tsx');
+  assert.ok(videos.includes('/channels/${c.id}'));
+  assert.ok(videos.includes('VideoView'));
 });
