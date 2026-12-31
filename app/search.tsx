@@ -101,12 +101,12 @@ export default function SearchScreen() {
           ListEmptyComponent={<Text style={{ color: tokens.textSecondary }}>No matching accounts found.</Text>}
           renderItem={({ item }) => (
             <View style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}>
-              <View style={{ flex: 1 }}>
+              <Pressable style={{ flex: 1 }} onPress={() => router.push(`/u/${encodeURIComponent(item.handle)}`)}>
                 <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 15 }}>{item.displayName}</Text>
                 <Text style={{ color: tokens.textSecondary, fontSize: 12 }}>
-                  @{item.handle} · {item.followersCount} followers
+                  @{item.handle} · {item.followersCount} {item.followersCount === 1 ? 'follower' : 'followers'}
                 </Text>
-              </View>
+              </Pressable>
               <Pressable
                 onPress={() => void toggleFollow(item)}
                 style={[
