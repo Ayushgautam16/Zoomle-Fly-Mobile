@@ -42,6 +42,10 @@ export default function StoriesScreen() {
   const me = useAuthStore((s) => s.user);
 
   const [mode, setMode] = useState<'view' | 'create'>(initialMode === 'create' ? 'create' : 'view');
+  useEffect(() => {
+    if (initialMode === 'create') setMode('create');
+    else if (storyId) setMode('view');
+  }, [initialMode, storyId]);
   const [stories, setStories] = useState<StoryRow[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
   const [paused, setPaused] = useState(false);

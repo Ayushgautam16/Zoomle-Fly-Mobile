@@ -119,7 +119,7 @@ export default function ChannelDetailScreen() {
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={{ color: tokens.textPrimary, fontSize: 18, fontWeight: '800' }}>{channel.name}</Text>
                 <Text style={{ color: tokens.textSecondary, fontSize: 12 }}>
-                  @{channel.handle} · {channel.videos.length} published videos
+                  @{channel.handle} · {channel.videos.length} published {channel.videos.length === 1 ? 'video' : 'videos'}
                 </Text>
                 {channel.description ? (
                   <Text style={{ color: tokens.textPrimary, fontSize: 13, marginTop: 4, lineHeight: 18 }}>

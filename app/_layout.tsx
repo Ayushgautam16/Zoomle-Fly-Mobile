@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -26,6 +26,11 @@ interface SessionIdentity {
  */
 export default function RootLayout() {
   const { isDark } = useThemeTokens();
+  const pathname = usePathname();
+  const hideZoraFab =
+    pathname.startsWith('/post/') ||
+    pathname.startsWith('/stories') ||
+    pathname.startsWith('/messages');
   const setUser = useAuthStore((s) => s.setUser);
   const setChecked = useAuthStore((s) => s.setChecked);
   const setLocale = usePreferencesStore((s) => s.setLocale);
@@ -69,7 +74,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false }} />
-      <FloatingDalleButton bottomOffset={64} />
+      {!hideZoraFab && <FloatingDalleButton bottomOffset={64} />}
     </SafeAreaProvider>
   );
 }
