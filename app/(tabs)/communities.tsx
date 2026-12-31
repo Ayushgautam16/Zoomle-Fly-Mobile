@@ -277,7 +277,7 @@ export default function CommunitiesTab() {
                       <Text style={{ color: tokens.onPrimary, fontWeight: '700', fontSize: 12 }}>Save Rules</Text>
                     </Pressable>
                   </View>
-                ) : null
+                ) : undefined
               }
               renderItem={({ item }) => (
                 <View style={[styles.postCard, { backgroundColor: tokens.surface, borderColor: tokens.divider, gap: 6 }]}>

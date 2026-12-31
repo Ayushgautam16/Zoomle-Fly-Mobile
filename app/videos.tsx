@@ -141,7 +141,7 @@ export default function VideosScreen() {
                   <Ionicons name="trash-outline" size={16} color={tokens.danger} />
                   <Text style={{ color: tokens.danger, fontWeight: '700', fontSize: 13 }}>Clear Watch History</Text>
                 </Pressable>
-              ) : null
+              ) : undefined
             }
             ListEmptyComponent={<Text style={{ color: tokens.textSecondary, textAlign: 'center', marginTop: 24 }}>No recently watched videos.</Text>}
             renderItem={({ item }) => (
