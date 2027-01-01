@@ -9,6 +9,7 @@ import {
   Alert,
   AppState,
   FlatList,
+  Platform,
   Pressable,
   Share,
   StyleSheet,
@@ -281,9 +282,10 @@ export default function ReelsTab() {
           snapToInterval={listHeight}
           snapToAlignment="start"
           decelerationRate="fast"
-          initialNumToRender={1}
+          initialNumToRender={2}
           maxToRenderPerBatch={2}
           windowSize={3}
+          removeClippedSubviews={Platform.OS === 'android'}
           showsVerticalScrollIndicator={false}
           viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
           onViewableItemsChanged={onViewableItemsChanged}
@@ -332,7 +334,7 @@ const styles = StyleSheet.create({
   },
   rightStack: { position: 'absolute', right: 12, bottom: 122, gap: 16, alignItems: 'center' },
   metric: { alignItems: 'center', gap: 3 },
-  metricLabel: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
+  metricLabel: { color: '#FFFFFF', fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   bottomOverlay: {
     paddingHorizontal: 14,
     paddingBottom: 26,

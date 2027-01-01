@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { Tabs } from 'expo-router';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemeTokens } from '../../src/hooks/useThemeTokens';
 import { MOBILE_STRINGS } from '../../src/localization';
 import { resolveMediaUrl } from '../../src/services/apiClient';
@@ -13,6 +14,7 @@ import { usePreferencesStore } from '../../src/store/usePreferencesStore';
  */
 export default function TabsLayout() {
   const { tokens } = useThemeTokens();
+  const insets = useSafeAreaInsets();
   const locale = usePreferencesStore((s) => s.locale);
   const user = useAuthStore((s) => s.user);
   const t = MOBILE_STRINGS[locale];
@@ -22,18 +24,20 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        animation: 'fade',
+        sceneStyle: { backgroundColor: tokens.canvas },
         tabBarShowLabel: false,
         tabBarActiveTintColor: tokens.textPrimary,
         tabBarInactiveTintColor: tokens.textSecondary,
         tabBarStyle: {
           backgroundColor: tokens.surface,
           borderTopColor: tokens.divider,
-          borderTopWidth: 0.75,
-          height: 52,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          height: 52 + insets.bottom,
           paddingTop: 4,
-          paddingBottom: 4,
+          paddingBottom: Math.max(4, insets.bottom),
         },
-        tabBarIconStyle: { width: 32, height: 32 },
+        tabBarIconStyle: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
       }}
     >
       <Tabs.Screen

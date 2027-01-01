@@ -1,7 +1,7 @@
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FloatingDalleButton } from '../src/components/FloatingDalleButton';
 import { useThemeTokens } from '../src/hooks/useThemeTokens';
 import type { SupportedLocale } from '../src/localization';
@@ -24,13 +24,36 @@ interface SessionIdentity {
  * a server-signed demo session from POST /auth/demo-session (strictly disabled in production).
  * Zero passwords or secrets are ever embedded in the client bundle.
  */
-export default function RootLayout() {
-  const { isDark } = useThemeTokens();
+function RootNavigator() {
+  const { tokens, isDark } = useThemeTokens();
+  const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const hideZoraFab =
     pathname.startsWith('/post/') ||
     pathname.startsWith('/stories') ||
     pathname.startsWith('/messages');
+  return (
+    <>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: tokens.canvas },
+          animation: 'slide_from_right',
+          animationDuration: 220,
+          gestureEnabled: true,
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+        <Stack.Screen name="stories" options={{ animation: 'fade_from_bottom', presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="search" options={{ animation: 'fade' }} />
+      </Stack>
+      <FloatingDalleButton bottomOffset={insets.bottom + 62} hideFab={hideZoraFab} />
+    </>
+  );
+}
+
+export default function RootLayout() {
   const setUser = useAuthStore((s) => s.setUser);
   const setChecked = useAuthStore((s) => s.setChecked);
   const setLocale = usePreferencesStore((s) => s.setLocale);
@@ -72,9 +95,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }} />
-      <FloatingDalleButton bottomOffset={64} hideFab={hideZoraFab} />
+      <RootNavigator />
     </SafeAreaProvider>
   );
 }

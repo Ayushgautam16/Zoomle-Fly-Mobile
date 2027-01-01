@@ -8,6 +8,7 @@ import {
   Dimensions,
   FlatList,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -341,6 +342,10 @@ export default function HomeScreen() {
           data={posts}
           keyExtractor={(item) => item.id}
           showsVerticalScrollIndicator={false}
+          initialNumToRender={5}
+          maxToRenderPerBatch={5}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === 'android'}
           contentContainerStyle={{ paddingBottom: 70 }}
           refreshControl={
             <RefreshControl
@@ -697,7 +702,7 @@ const styles = StyleSheet.create({
   header: {
     height: 48,
     paddingHorizontal: 12,
-    borderBottomWidth: 0.75,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -716,7 +721,7 @@ const styles = StyleSheet.create({
   storyLabel: { fontSize: 11, fontWeight: '500' },
   quickRow: { paddingHorizontal: 10, paddingBottom: 8, gap: 6 },
   quickChip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14, borderWidth: 0.75 },
-  postCard: { borderBottomWidth: 0.75, paddingBottom: 10 },
+  postCard: { borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 10 },
   postHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 8, gap: 8 },
   avatarSmRing: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, padding: 1, overflow: 'hidden' },
   avatarSm: { width: '100%', height: '100%', borderRadius: 16 },
@@ -724,7 +729,7 @@ const styles = StyleSheet.create({
   actionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingTop: 6 },
   actionsLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   actionBtn: { minWidth: 28, minHeight: 30, alignItems: 'center', justifyContent: 'center' },
-  likesText: { fontSize: 13, fontWeight: '700', paddingHorizontal: 12, paddingTop: 2 },
+  likesText: { fontSize: 13, fontWeight: '700', paddingHorizontal: 12, paddingTop: 2, fontVariant: ['tabular-nums'] },
   postBody: { fontSize: 13, lineHeight: 18, paddingHorizontal: 12, paddingTop: 2 },
   commentCard: { paddingVertical: 8, borderBottomWidth: 0.75 },
   commentInputRow: { flexDirection: 'row', gap: 8, padding: 10, borderTopWidth: 0.75, alignItems: 'center' },

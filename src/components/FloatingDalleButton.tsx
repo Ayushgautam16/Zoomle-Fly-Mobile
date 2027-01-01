@@ -56,18 +56,11 @@ export function FloatingDalleButton({ bottomOffset = 68, hideFab = false }: { bo
   const [aiMode, setAiMode] = useState<'live' | 'unconfigured' | null>(null);
   const [sending, setSending] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
-  const pulse = useRef(new Animated.Value(1)).current;
+  const pressScale = useRef(new Animated.Value(1)).current;
 
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1.04, duration: 1800, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 1, duration: 1800, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
+  const animatePress = (toValue: number) => {
+    Animated.spring(pressScale, { toValue, useNativeDriver: true, speed: 40, bounciness: 6 }).start();
+  };
 
   useEffect(() => {
     if (!user) {
@@ -189,12 +182,14 @@ export function FloatingDalleButton({ bottomOffset = 68, hideFab = false }: { bo
         pointerEvents="box-none"
         style={[
           styles.fabWrap,
-          { bottom: bottomOffset, transform: [{ scale: pulse }] },
+          { bottom: bottomOffset, transform: [{ scale: pressScale }] },
         ]}
       >
         <Pressable
           accessibilityLabel="Open Zora AI Assistant"
           accessibilityRole="button"
+          onPressIn={() => animatePress(0.93)}
+          onPressOut={() => animatePress(1)}
           onPress={handleOpen}
           style={[
             styles.fab,
