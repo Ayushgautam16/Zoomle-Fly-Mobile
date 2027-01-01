@@ -6,6 +6,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -43,6 +44,44 @@ export default function MessagesScreen() {
   const [needsPin, setNeedsPin] = useState(false);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
+  const [newChatOpen, setNewChatOpen] = useState(false);
+  const [peerQuery, setPeerQuery] = useState('');
+  const [candidates, setCandidates] = useState<Array<{ userId: string; handle: string; displayName: string; avatarUrl?: string | null }>>([]);
+
+  const openNewChat = async () => {
+    setNewChatOpen(true);
+    try {
+      const r = await apiFetch<{ data: Array<{ userId: string; handle: string; displayName: string; avatarUrl?: string | null }> }>('/social/suggested');
+      setCandidates(r.data);
+    } catch {
+      setCandidates([]);
+    }
+  };
+
+  const searchPeers = async (q: string) => {
+    setPeerQuery(q);
+    if (!q.trim()) return;
+    try {
+      const r = await apiFetch<{ data: Array<{ userId: string; handle: string; displayName: string; avatarUrl?: string | null }> }>(`/social/search?q=${encodeURIComponent(q.trim())}`);
+      setCandidates(r.data);
+    } catch {
+      // ignore transient
+    }
+  };
+
+  const startConversation = async (peerUserId: string) => {
+    try {
+      const r = await apiFetch<{ data: ConvRow }>('/messages/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ peerUserId }),
+      });
+      setNewChatOpen(false);
+      setConvs((prev) => (prev.some((c) => c.id === r.data.id) ? prev : [r.data, ...prev]));
+      void openConv(r.data);
+    } catch (err) {
+      Alert.alert('Error', err instanceof Error ? err.message : 'Unable to start conversation');
+    }
+  };
 
   const loadConvs = async () => {
     setLoading(true);
@@ -153,6 +192,11 @@ export default function MessagesScreen() {
         <Text style={[styles.title, { color: tokens.textPrimary }]}>
           {active ? active.peer?.displayName ?? '1-to-1 Chat' : 'Messages (1-to-1)'}
         </Text>
+        {!active && (
+          <Pressable accessibilityLabel="New message" onPress={() => void openNewChat()} style={styles.iconBtn}>
+            <Ionicons name="create-outline" size={21} color={tokens.textPrimary} />
+          </Pressable>
+        )}
         {active?.isLocked && <Ionicons name="lock-closed" size={18} color={tokens.primary} style={{ marginRight: 6 }} />}
         <Pressable accessibilityLabel="Open Zora AI" onPress={() => useZoraStore.getState().setOpen(true)} style={styles.iconBtn}>
           <Ionicons name="sparkles-outline" size={20} color={tokens.textPrimary} />
@@ -256,6 +300,45 @@ export default function MessagesScreen() {
           </View>
         </>
       )}
+      <Modal visible={newChatOpen} animationType="slide" onRequestClose={() => setNewChatOpen(false)}>
+        <SafeAreaView style={[styles.root, { backgroundColor: tokens.canvas }]}>
+          <View style={[styles.header, { backgroundColor: tokens.surface, borderBottomColor: tokens.divider }]}>
+            <Text style={[styles.title, { color: tokens.textPrimary }]}>New Message</Text>
+            <Pressable onPress={() => setNewChatOpen(false)} style={styles.iconBtn}>
+              <Ionicons name="close" size={22} color={tokens.textPrimary} />
+            </Pressable>
+          </View>
+          <View style={{ padding: 12 }}>
+            <TextInput
+              value={peerQuery}
+              onChangeText={(t) => void searchPeers(t)}
+              placeholder="Search people by name or @handle…"
+              placeholderTextColor={tokens.textSecondary}
+              style={[styles.input, { backgroundColor: tokens.surface, color: tokens.textPrimary, borderColor: tokens.divider }]}
+            />
+          </View>
+          <FlatList
+            data={candidates}
+            keyExtractor={(c) => c.userId}
+            contentContainerStyle={{ paddingHorizontal: 12, gap: 8 }}
+            renderItem={({ item }) => (
+              <Pressable onPress={() => void startConversation(item.userId)} style={[styles.card, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}>
+                <View style={[styles.avatar, { backgroundColor: tokens.elevated, overflow: 'hidden' }]}>
+                  {item.avatarUrl && resolveMediaUrl(item.avatarUrl) ? (
+                    <Image source={{ uri: resolveMediaUrl(item.avatarUrl)! }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+                  ) : (
+                    <Ionicons name="person" size={18} color={tokens.textPrimary} />
+                  )}
+                </View>
+                <View>
+                  <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 14 }}>{item.displayName}</Text>
+                  <Text style={{ color: tokens.textSecondary, fontSize: 12 }}>@{item.handle}</Text>
+                </View>
+              </Pressable>
+            )}
+          />
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }

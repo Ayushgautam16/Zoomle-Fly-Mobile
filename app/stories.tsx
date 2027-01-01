@@ -2,10 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -94,12 +95,14 @@ export default function StoriesScreen() {
     void apiFetch(`/stories/${activeStory.id}/view`, { method: 'POST' }).catch(() => undefined);
   }, [mode, activeStory?.id]);
 
-  // Smooth auto-advance timer (6 seconds per story when unpaused)
+  // Smooth 15-second auto-advance (auto-swipe) timer per story when unpaused
   useEffect(() => {
     if (mode !== 'view' || !activeStory || paused) return;
+    const tickMs = 100;
+    const step = (tickMs / 15_000) * 100;
     const id = setInterval(() => {
       setProgress((prev) => {
-        if (prev >= 100) {
+        if (prev + step >= 100) {
           setActiveIdx((cur) => {
             if (cur + 1 < stories.length) return cur + 1;
             router.back();
@@ -107,11 +110,32 @@ export default function StoriesScreen() {
           });
           return 0;
         }
-        return prev + 2;
+        return prev + step;
       });
-    }, 120);
+    }, tickMs);
     return () => clearInterval(id);
   }, [mode, activeStory?.id, paused, stories.length]);
+
+  const swipeResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 18 || g.dy > 24,
+        onPanResponderRelease: (_, g) => {
+          if (g.dx < -45) {
+            setActiveIdx((cur) => {
+              if (cur + 1 < stories.length) return cur + 1;
+              router.back();
+              return cur;
+            });
+          } else if (g.dx > 45) {
+            setActiveIdx((cur) => Math.max(0, cur - 1));
+          } else if (g.dy > 90) {
+            router.back();
+          }
+        },
+      }),
+    [stories.length],
+  );
 
   const pickPhoto = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -341,7 +365,7 @@ export default function StoriesScreen() {
                   {activeStory.authorDisplayName ?? activeStory.authorHandle ?? 'Member'}
                 </Text>
                 <Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 11 }}>
-                  {expiresLabel(activeStory.expiresAt)} · {activeStory.viewsCount} views
+                  {Math.max(1, Math.ceil(((100 - progress) / 100) * 15))}s · {expiresLabel(activeStory.expiresAt)} · {activeStory.viewsCount} views
                 </Text>
               </View>
             </Pressable>
@@ -369,8 +393,8 @@ export default function StoriesScreen() {
             </Pressable>
           </View>
 
-          {/* Media + left/right tap zones */}
-          <View style={styles.stage}>
+          {/* Media + swipe & left/right tap zones */}
+          <View style={styles.stage} {...swipeResponder.panHandlers}>
             {resolveMediaUrl(activeStory.mediaUrl) ? (
               <Image
                 source={{ uri: resolveMediaUrl(activeStory.mediaUrl)! }}
@@ -389,11 +413,15 @@ export default function StoriesScreen() {
               <Pressable
                 accessibilityLabel="Previous story"
                 style={{ flex: 1 }}
+                onLongPress={() => setPaused(true)}
+                onPressOut={() => setPaused(false)}
                 onPress={() => setActiveIdx((cur) => Math.max(0, cur - 1))}
               />
               <Pressable
                 accessibilityLabel="Next story"
                 style={{ flex: 1 }}
+                onLongPress={() => setPaused(true)}
+                onPressOut={() => setPaused(false)}
                 onPress={() => {
                   if (activeIdx + 1 < stories.length) setActiveIdx((cur) => cur + 1);
                   else router.back();

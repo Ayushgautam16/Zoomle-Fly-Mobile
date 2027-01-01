@@ -56,6 +56,7 @@ interface FeedPost {
 
 interface CommentRow {
   id: string;
+  authorId?: string;
   body: string;
   authorHandle?: string;
   author?: { profile?: { handle?: string; displayName?: string } };
@@ -88,6 +89,9 @@ export default function HomeScreen() {
   const [commentPost, setCommentPost] = useState<FeedPost | null>(null);
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [commentDraft, setCommentDraft] = useState('');
+  const [menuPost, setMenuPost] = useState<FeedPost | null>(null);
+  const [editPost, setEditPost] = useState<FeedPost | null>(null);
+  const [editDraft, setEditDraft] = useState('');
 
   const loadFeed = useCallback(async (cursor?: string) => {
     const qs = cursor
@@ -175,8 +179,65 @@ export default function HomeScreen() {
       setPosts((prev) =>
         prev.map((p) => (p.id === post.id ? { ...p, repostsCount: p.repostsCount + 1 } : p)),
       );
-    } catch {
-      // Non-fatal
+      Alert.alert('Reposted', 'Shared to your followers feed.');
+    } catch (err) {
+      Alert.alert('Repost failed', err instanceof Error ? err.message : 'Unable to repost');
+    }
+  };
+
+  const confirmDeletePost = (post: FeedPost) => {
+    setMenuPost(null);
+    Alert.alert('Delete post?', 'This post will be removed from Zoomlefly.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          void apiFetch(`/posts/${post.id}`, { method: 'DELETE' })
+            .then(() => setPosts((prev) => prev.filter((p) => p.id !== post.id)))
+            .catch((err) => Alert.alert('Delete failed', err instanceof Error ? err.message : 'Error'));
+        },
+      },
+    ]);
+  };
+
+  const saveEditPost = async () => {
+    if (!editPost || !editDraft.trim()) return;
+    try {
+      await apiFetch(`/posts/${editPost.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ body: editDraft.trim() }),
+      });
+      setPosts((prev) => prev.map((p) => (p.id === editPost.id ? { ...p, body: editDraft.trim() } : p)));
+      setEditPost(null);
+    } catch (err) {
+      Alert.alert('Update failed', err instanceof Error ? err.message : 'Error');
+    }
+  };
+
+  const reportPost = async (post: FeedPost) => {
+    setMenuPost(null);
+    try {
+      await apiFetch('/reports', {
+        method: 'POST',
+        body: JSON.stringify({ targetType: 'post', targetId: post.id, reason: 'spam' }),
+      });
+      Alert.alert('Reported', 'Submitted to admin moderation.');
+    } catch (err) {
+      Alert.alert('Error', err instanceof Error ? err.message : 'Report failed');
+    }
+  };
+
+  const deleteComment = async (cid: string) => {
+    if (!commentPost) return;
+    try {
+      await apiFetch(`/comments/${cid}`, { method: 'DELETE' });
+      setComments((prev) => prev.filter((c) => c.id !== cid));
+      setPosts((prev) =>
+        prev.map((p) => (p.id === commentPost.id ? { ...p, commentsCount: Math.max(0, p.commentsCount - 1) } : p)),
+      );
+    } catch (err) {
+      Alert.alert('Delete failed', err instanceof Error ? err.message : 'Error');
     }
   };
 
@@ -411,11 +472,11 @@ export default function HomeScreen() {
                     </View>
                   </Pressable>
                   <Pressable
-                    accessibilityLabel="Open post details"
-                    onPress={() => router.push(`/post/${item.id}`)}
+                    accessibilityLabel="Post options"
+                    onPress={() => setMenuPost(item)}
                     style={{ padding: 6 }}
                   >
-                    <Ionicons name="ellipsis-horizontal" size={18} color={tokens.textPrimary} />
+                    <Ionicons name="ellipsis-vertical" size={18} color={tokens.textPrimary} />
                   </Pressable>
                 </View>
 
@@ -496,6 +557,93 @@ export default function HomeScreen() {
       )}
 
       {/* Comments Drawer Modal */}
+      <Modal visible={Boolean(menuPost)} transparent animationType="fade" onRequestClose={() => setMenuPost(null)}>
+        <Pressable style={styles.sheetBackdrop} onPress={() => setMenuPost(null)}>
+          <View style={[styles.sheetCard, { backgroundColor: tokens.surface, borderColor: tokens.divider }]}>
+            {menuPost && user?.id === menuPost.authorId && (
+              <>
+                <Pressable
+                  style={[styles.sheetRow, { borderBottomColor: tokens.divider }]}
+                  onPress={() => {
+                    const p = menuPost;
+                    setMenuPost(null);
+                    setEditDraft(p.body);
+                    setEditPost(p);
+                  }}
+                >
+                  <Ionicons name="create-outline" size={19} color={tokens.textPrimary} />
+                  <Text style={{ color: tokens.textPrimary, fontWeight: '600', fontSize: 15 }}>Edit caption</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.sheetRow, { borderBottomColor: tokens.divider }]}
+                  onPress={() => confirmDeletePost(menuPost)}
+                >
+                  <Ionicons name="trash-outline" size={19} color={tokens.danger} />
+                  <Text style={{ color: tokens.danger, fontWeight: '700', fontSize: 15 }}>Delete post</Text>
+                </Pressable>
+              </>
+            )}
+            {menuPost && (
+              <>
+                <Pressable
+                  style={[styles.sheetRow, { borderBottomColor: tokens.divider }]}
+                  onPress={() => {
+                    const id = menuPost.id;
+                    setMenuPost(null);
+                    router.push(`/post/${id}`);
+                  }}
+                >
+                  <Ionicons name="chatbubbles-outline" size={19} color={tokens.textPrimary} />
+                  <Text style={{ color: tokens.textPrimary, fontWeight: '600', fontSize: 15 }}>Open post &amp; replies</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.sheetRow, { borderBottomColor: tokens.divider }]}
+                  onPress={() => {
+                    const p = menuPost;
+                    setMenuPost(null);
+                    void sharePost(p);
+                  }}
+                >
+                  <Ionicons name="share-outline" size={19} color={tokens.textPrimary} />
+                  <Text style={{ color: tokens.textPrimary, fontWeight: '600', fontSize: 15 }}>Share</Text>
+                </Pressable>
+              </>
+            )}
+            {menuPost && user?.id !== menuPost.authorId && (
+              <Pressable style={[styles.sheetRow, { borderBottomColor: tokens.divider }]} onPress={() => void reportPost(menuPost)}>
+                <Ionicons name="flag-outline" size={19} color={tokens.danger} />
+                <Text style={{ color: tokens.danger, fontWeight: '600', fontSize: 15 }}>Report post</Text>
+              </Pressable>
+            )}
+            <Pressable style={styles.sheetRow} onPress={() => setMenuPost(null)}>
+              <Text style={{ color: tokens.textSecondary, fontWeight: '600', fontSize: 14 }}>Cancel</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+
+      <Modal visible={Boolean(editPost)} transparent animationType="fade" onRequestClose={() => setEditPost(null)}>
+        <View style={styles.sheetBackdrop}>
+          <View style={[styles.sheetCard, { backgroundColor: tokens.surface, borderColor: tokens.divider, padding: 16, gap: 10 }]}>
+            <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 16 }}>Edit caption</Text>
+            <TextInput
+              value={editDraft}
+              onChangeText={setEditDraft}
+              multiline
+              style={[styles.commentInput, { minHeight: 84, borderRadius: 10, paddingVertical: 10, backgroundColor: tokens.elevated, color: tokens.textPrimary, borderColor: tokens.divider }]}
+            />
+            <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
+              <Pressable onPress={() => setEditPost(null)} style={{ paddingHorizontal: 14, paddingVertical: 10 }}>
+                <Text style={{ color: tokens.textSecondary, fontWeight: '600' }}>Cancel</Text>
+              </Pressable>
+              <Pressable onPress={() => void saveEditPost()} style={{ paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8, backgroundColor: tokens.primary }}>
+                <Text style={{ color: tokens.onPrimary, fontWeight: '700' }}>Save</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       <Modal visible={Boolean(commentPost)} animationType="slide" onRequestClose={() => setCommentPost(null)}>
         <SafeAreaView style={[styles.root, { backgroundColor: tokens.canvas }]}>
           <View style={[styles.header, { backgroundColor: tokens.surface, borderBottomColor: tokens.divider }]}>
@@ -510,11 +658,18 @@ export default function HomeScreen() {
             contentContainerStyle={{ padding: 12, gap: 10 }}
             ListEmptyComponent={<Text style={{ color: tokens.textSecondary }}>Be the first to comment.</Text>}
             renderItem={({ item }) => (
-              <View style={[styles.commentCard, { borderBottomColor: tokens.divider }]}>
-                <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 12 }}>
-                  @{item.author?.profile?.handle ?? item.authorHandle ?? 'member'}
-                </Text>
-                <Text style={{ color: tokens.textPrimary, fontSize: 14, marginTop: 2 }}>{item.body}</Text>
+              <View style={[styles.commentCard, { borderBottomColor: tokens.divider, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: tokens.textPrimary, fontWeight: '700', fontSize: 12 }}>
+                    @{item.author?.profile?.handle ?? item.authorHandle ?? 'member'}
+                  </Text>
+                  <Text style={{ color: tokens.textPrimary, fontSize: 14, marginTop: 2 }}>{item.body}</Text>
+                </View>
+                {user?.id && item.authorId === user.id && (
+                  <Pressable onPress={() => void deleteComment(item.id)} hitSlop={8}>
+                    <Ionicons name="trash-outline" size={17} color={tokens.danger} />
+                  </Pressable>
+                )}
               </View>
             )}
           />
@@ -575,4 +730,7 @@ const styles = StyleSheet.create({
   commentInputRow: { flexDirection: 'row', gap: 8, padding: 10, borderTopWidth: 0.75, alignItems: 'center' },
   commentInput: { flex: 1, minHeight: 40, borderRadius: 20, borderWidth: 0.75, paddingHorizontal: 14 },
   sendBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end', padding: 12 },
+  sheetCard: { borderRadius: 16, borderWidth: 0.75, overflow: 'hidden' },
+  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 0.5 },
 });

@@ -6,6 +6,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   FlatList,
   Pressable,
@@ -16,14 +17,17 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiFetch, resolveMediaUrl } from '../../src/services/apiClient';
+import { useAuthStore } from '../../src/store/useAuthStore';
 
 interface ReelRow {
   id: string;
+  authorId: string;
   title: string;
   description: string | null;
   category: string;
   viewsCount: number;
   likesCount: number;
+  likedByMe?: boolean;
   authorHandle?: string;
   authorDisplayName?: string;
   authorAvatarUrl?: string | null;
@@ -71,8 +75,11 @@ function ReelItem({
   isFocused,
   muted,
   paused,
+  canDelete,
   onToggleMute,
   onTogglePause,
+  onToggleLike,
+  onDelete,
 }: {
   item: ReelRow;
   height: number;
@@ -80,8 +87,11 @@ function ReelItem({
   isFocused: boolean;
   muted: boolean;
   paused: boolean;
+  canDelete: boolean;
   onToggleMute: () => void;
   onTogglePause: () => void;
+  onToggleLike: () => void;
+  onDelete: () => void;
 }) {
   const resolved = resolveMediaUrl(item.mediaUrl);
   const isVideo = Boolean(resolved && !resolved.endsWith('.png') && !resolved.endsWith('.jpeg'));
@@ -121,10 +131,10 @@ function ReelItem({
 
       {/* Right vertical action stack — well above compact Zora button */}
       <View style={styles.rightStack}>
-        <View style={styles.metric}>
-          <Ionicons name="heart-outline" size={28} color="#FFFFFF" />
+        <Pressable accessibilityLabel={item.likedByMe ? 'Unlike reel' : 'Like reel'} onPress={onToggleLike} style={styles.metric}>
+          <Ionicons name={item.likedByMe ? 'heart' : 'heart-outline'} size={28} color={item.likedByMe ? '#FF3040' : '#FFFFFF'} />
           <Text style={styles.metricLabel}>{item.likesCount}</Text>
-        </View>
+        </Pressable>
         <View style={styles.metric}>
           <Ionicons name="eye-outline" size={26} color="#FFFFFF" />
           <Text style={styles.metricLabel}>{item.viewsCount}</Text>
@@ -137,6 +147,12 @@ function ReelItem({
           <Ionicons name="paper-plane-outline" size={25} color="#FFFFFF" />
           <Text style={styles.metricLabel}>Share</Text>
         </Pressable>
+        {canDelete && (
+          <Pressable accessibilityLabel="Delete reel" onPress={onDelete} style={styles.metric}>
+            <Ionicons name="trash-outline" size={24} color="#EF4444" />
+            <Text style={[styles.metricLabel, { color: '#EF4444' }]}>Delete</Text>
+          </Pressable>
+        )}
       </View>
 
       {/* Bottom-left metadata matching Instagram Reels */}
@@ -163,6 +179,7 @@ function ReelItem({
 }
 
 export default function ReelsTab() {
+  const me = useAuthStore((s) => s.user);
   const [reels, setReels] = useState<ReelRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -181,15 +198,47 @@ export default function ReelsTab() {
   const load = useCallback(async () => {
     try {
       const res = await apiFetch<{ data: ReelRow[] }>('/reels');
-      const sorted = [...res.data].sort((a, b) => Number(Boolean(b.mediaUrl)) - Number(Boolean(a.mediaUrl)));
-      setReels(sorted);
-      if (sorted[0]) setActiveId(sorted[0].id);
+      const activeOnly = res.data.filter((r) => Boolean(r.mediaUrl));
+      setReels(activeOnly);
+      if (activeOnly[0]) setActiveId(activeOnly[0].id);
     } catch {
       setReels([]);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const toggleLike = async (reel: ReelRow) => {
+    const nextLiked = !reel.likedByMe;
+    setReels((prev) =>
+      prev.map((r) =>
+        r.id === reel.id
+          ? { ...r, likedByMe: nextLiked, likesCount: Math.max(0, r.likesCount + (nextLiked ? 1 : -1)) }
+          : r,
+      ),
+    );
+    try {
+      await apiFetch(`/videos/${reel.id}/like`, { method: nextLiked ? 'POST' : 'DELETE' });
+    } catch (err) {
+      setReels((prev) => prev.map((r) => (r.id === reel.id ? reel : r)));
+      Alert.alert('Error', err instanceof Error ? err.message : 'Unable to update like');
+    }
+  };
+
+  const confirmDelete = (reel: ReelRow) => {
+    Alert.alert('Delete Reel?', `Remove "${reel.title}" permanently?`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          void apiFetch(`/videos/${reel.id}`, { method: 'DELETE' })
+            .then(() => setReels((prev) => prev.filter((r) => r.id !== reel.id)))
+            .catch((err) => Alert.alert('Delete failed', err instanceof Error ? err.message : 'Error'));
+        },
+      },
+    ]);
+  };
 
   useEffect(() => {
     void load();
@@ -246,8 +295,11 @@ export default function ReelsTab() {
               isFocused={isFocused}
               muted={muted}
               paused={paused}
+              canDelete={Boolean(me && me.id === item.authorId)}
               onToggleMute={() => setMuted((v) => !v)}
               onTogglePause={() => setPaused((v) => !v)}
+              onToggleLike={() => void toggleLike(item)}
+              onDelete={() => confirmDelete(item)}
             />
           )}
         />

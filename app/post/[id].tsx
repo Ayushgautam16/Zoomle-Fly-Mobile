@@ -17,6 +17,7 @@ import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeTokens } from '../../src/hooks/useThemeTokens';
 import { apiFetch, resolveMediaUrl } from '../../src/services/apiClient';
+import { useAuthStore } from '../../src/store/useAuthStore';
 import { useZoraStore } from '../../src/store/useZoraStore';
 
 interface PostDetail {
@@ -37,6 +38,7 @@ interface PostDetail {
 
 interface CommentRow {
   id: string;
+  authorId?: string;
   authorHandle: string;
   authorDisplayName: string;
   body: string;
@@ -45,11 +47,12 @@ interface CommentRow {
 
 /**
  * F03 — Post Detail & Threaded Replies (Light & OLED Dark monochrome).
- * Real backend API: GET /posts/:id, GET/POST /posts/:id/comments, POST/DELETE /posts/:id/like, POST /reports.
+ * Real backend API: GET /posts/:id, GET/POST /posts/:id/comments, POST/DELETE /posts/:id/like, DELETE /posts/:id, POST /reports.
  */
 export default function PostDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { tokens } = useThemeTokens();
+  const me = useAuthStore((s) => s.user);
   const [post, setPost] = useState<PostDetail | null>(null);
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [draft, setDraft] = useState('');
@@ -98,6 +101,44 @@ export default function PostDetailScreen() {
     Alert.alert('Reported', 'Submitted to the Super Admin moderation queue.');
   };
 
+  const openPostMenu = () => {
+    if (!post) return;
+    const isOwner = Boolean(me && me.id === post.authorId);
+    Alert.alert('Post options', undefined, [
+      ...(isOwner
+        ? [
+            {
+              text: 'Delete post',
+              style: 'destructive' as const,
+              onPress: () => {
+                void apiFetch(`/posts/${post.id}`, { method: 'DELETE' })
+                  .then(() => router.back())
+                  .catch((err) => Alert.alert('Delete failed', err instanceof Error ? err.message : 'Error'));
+              },
+            },
+          ]
+        : [
+            {
+              text: 'Report post',
+              style: 'destructive' as const,
+              onPress: () => void reportPost(),
+            },
+          ]),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  };
+
+  const deleteComment = async (cid: string) => {
+    if (!post) return;
+    try {
+      await apiFetch(`/comments/${cid}`, { method: 'DELETE' });
+      setComments((prev) => prev.filter((c) => c.id !== cid));
+      setPost({ ...post, commentsCount: Math.max(0, post.commentsCount - 1) });
+    } catch (err) {
+      Alert.alert('Delete failed', err instanceof Error ? err.message : 'Error');
+    }
+  };
+
   const sendComment = async () => {
     if (!post || !draft.trim() || sending) return;
     setSending(true);
@@ -130,8 +171,8 @@ export default function PostDetailScreen() {
           <Pressable accessibilityLabel="Open Zora AI" onPress={() => useZoraStore.getState().setOpen(true)} hitSlop={10}>
             <Ionicons name="sparkles-outline" size={20} color={tokens.textPrimary} />
           </Pressable>
-          <Pressable accessibilityLabel="Report post" onPress={() => void reportPost()} hitSlop={10}>
-            <Ionicons name="flag-outline" size={20} color={tokens.textSecondary} />
+          <Pressable accessibilityLabel="Post options" onPress={openPostMenu} hitSlop={10}>
+            <Ionicons name="ellipsis-vertical" size={20} color={tokens.textPrimary} />
           </Pressable>
         </View>
       </View>
@@ -201,11 +242,18 @@ export default function PostDetailScreen() {
               </View>
             }
             renderItem={({ item }) => (
-              <View style={[styles.commentRow, { borderBottomColor: tokens.divider }]}>
-                <Text style={[styles.commentAuthor, { color: tokens.textPrimary }]}>
-                  @{item.authorHandle}
-                </Text>
-                <Text style={[styles.commentBody, { color: tokens.textPrimary }]}>{item.body}</Text>
+              <View style={[styles.commentRow, { borderBottomColor: tokens.divider, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.commentAuthor, { color: tokens.textPrimary }]}>
+                    @{item.authorHandle}
+                  </Text>
+                  <Text style={[styles.commentBody, { color: tokens.textPrimary }]}>{item.body}</Text>
+                </View>
+                {me?.id && item.authorId === me.id && (
+                  <Pressable onPress={() => void deleteComment(item.id)} hitSlop={8}>
+                    <Ionicons name="trash-outline" size={16} color={tokens.danger} />
+                  </Pressable>
+                )}
               </View>
             )}
             ListEmptyComponent={
